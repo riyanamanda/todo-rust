@@ -1,4 +1,5 @@
 mod config;
+mod db;
 
 use anyhow::{Context, Result};
 use axum::{Router, routing::get};
@@ -8,6 +9,10 @@ use config::Config;
 async fn main() -> Result<()> {
     // Read and validate configuration
     let config = Config::load()?;
+
+    // Connect to the database (fail fast)
+    let db = db::connect(&config).await?;
+    println!("Connected to database `{}`", config.db_name);
 
     // Router
     let app = Router::new().route("/", get(hello));
