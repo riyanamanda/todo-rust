@@ -1,27 +1,36 @@
 mod config;
 mod db;
 mod health;
+mod logging;
 mod state;
 
 use anyhow::{Context, Result};
 use axum::{Router, extract::State, routing::get};
 use config::Config;
 use state::AppState;
+use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
+use tracing::Level;
 
 #[tokio::main]
 async fn main() -> Result<()> {
     // Read and validate configuration
     let config = Config::load()?;
+    logging::init();
 
     // Connect to the database (fail fast)
     let db = db::connect(&config).await?;
-    println!("Connected to database `{}`", config.db_name);
+    tracing::info!(database = %config.db_name, "connected to database");
     let state = AppState { db };
 
     // Router
     let app = Router::new()
         .route("/", get(hello))
         .route("/health", get(health::health_check))
+        .layer(
+            TraceLayer::new_for_http()
+            .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
+            .on_response(DefaultOnResponse::new().level(Level::INFO))
+        )
         .with_state(state);
 
     // Open port
@@ -29,8 +38,7 @@ async fn main() -> Result<()> {
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
         .with_context(|| format!("failed to open port {addr}"))?;
-
-    println!("Server running at http://{addr}");
+    tracing::info!("server running at http://{addr}");
 
     // Run the server
     axum::serve(listener, app).await?;

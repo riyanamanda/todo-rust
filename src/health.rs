@@ -19,7 +19,7 @@ pub async fn health_check(State(state): State<AppState>) -> (StatusCode, Json<He
             }),
         ),
         Err(err) => {
-            eprintln!("health check failed: {err}");
+            tracing::error!(error = %err, "health check failed");
             (
                 StatusCode::SERVICE_UNAVAILABLE,
                 Json(HealthResponse {
