@@ -1,9 +1,12 @@
 mod config;
 mod db;
+mod health;
+mod state;
 
 use anyhow::{Context, Result};
-use axum::{Router, routing::get};
+use axum::{Router, extract::State, routing::get};
 use config::Config;
+use state::AppState;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -13,9 +16,13 @@ async fn main() -> Result<()> {
     // Connect to the database (fail fast)
     let db = db::connect(&config).await?;
     println!("Connected to database `{}`", config.db_name);
+    let state = AppState { db };
 
     // Router
-    let app = Router::new().route("/", get(hello));
+    let app = Router::new()
+        .route("/", get(hello))
+        .route("/health", get(health::health_check))
+        .with_state(state);
 
     // Open port
     let addr = config.app_addr();
@@ -30,6 +37,6 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-async fn hello() -> &'static str {
-    "Halo dari Rust!"
+async fn hello(State(state): State<AppState>) -> String {
+    format!("Hello from Rust! Connections in pool: {}", state.db.size())
 }
