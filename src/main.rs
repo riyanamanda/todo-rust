@@ -1,5 +1,6 @@
 mod config;
 mod db;
+mod error;
 mod health;
 mod logging;
 mod shutdown;
@@ -9,7 +10,7 @@ use anyhow::{Context, Result};
 use axum::{Router, extract::State, routing::get};
 use config::Config;
 use state::AppState;
-use tower_http::{trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer}};
+use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
 use tracing::Level;
 
 #[tokio::main]
@@ -45,7 +46,7 @@ async fn main() -> Result<()> {
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown::signal())
         .await?;
-    
+
     db.close().await;
     tracing::info!("server shutdown properly");
 
