@@ -8,7 +8,8 @@ mod shutdown;
 mod state;
 
 use anyhow::{Context, Result};
-use axum::{Router, extract::State, routing::get};
+use axum::{Router, routing::get};
+use category::{repository::CategoryRepository, service::CategoryService};
 use config::Config;
 use state::AppState;
 use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
@@ -23,12 +24,20 @@ async fn main() -> Result<()> {
     // Connect to the database (fail fast)
     let db = db::connect(&config).await?;
     tracing::info!(database = %config.db_name, "connected to database");
-    let state = AppState { db: db.clone() };
+
+    let category_repo = CategoryRepository::new(db.clone());
+    let category_service = CategoryService::new(category_repo);
+
+    let state = AppState {
+        db: db.clone(),
+        categories: category_service,
+    };
 
     // Router
+    let api = Router::new().merge(category::handler::routes());
     let app = Router::new()
-        .route("/", get(hello))
         .route("/health", get(health::health_check))
+        .nest("/api", api)
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
@@ -52,8 +61,4 @@ async fn main() -> Result<()> {
     tracing::info!("server shutdown properly");
 
     Ok(())
-}
-
-async fn hello(State(state): State<AppState>) -> String {
-    format!("Hello from Rust! Connections in pool: {}", state.db.size())
 }
