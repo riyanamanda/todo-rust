@@ -79,3 +79,6 @@ fn is_foreign_key_violation(err: &sqlx::Error) -> bool {
     err.as_database_error()
         .is_some_and(|db_err| db_err.is_foreign_key_violation())
 }
+
+#[cfg(test)]
+mod tests;
