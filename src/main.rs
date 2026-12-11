@@ -1,3 +1,4 @@
+mod category;
 mod config;
 mod db;
 mod error;
