@@ -1,5 +1,6 @@
 use axum::{
     Json,
+    extract::rejection::{JsonRejection, PathRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -11,6 +12,7 @@ pub enum AppError {
     Validation(String),
     Conflict(String),
     Database(sqlx::Error),
+    Rejection(StatusCode, String),
 }
 
 #[derive(Serialize)]
@@ -31,6 +33,7 @@ impl IntoResponse for AppError {
                     "internal server error".to_string(),
                 )
             }
+            AppError::Rejection(status, msg) => (status, msg),
         };
 
         (status, Json(ErrorResponse { error: message })).into_response()
@@ -46,5 +49,17 @@ impl From<sqlx::Error> for AppError {
 impl From<validator::ValidationErrors> for AppError {
     fn from(errors: validator::ValidationErrors) -> Self {
         AppError::Validation(errors.to_string().replace('\n', "; "))
+    }
+}
+
+impl From<JsonRejection> for AppError {
+    fn from(rejection: JsonRejection) -> Self {
+        AppError::Rejection(rejection.status(), rejection.body_text())
+    }
+}
+
+impl From<PathRejection> for AppError {
+    fn from(rejection: PathRejection) -> Self {
+        AppError::Rejection(rejection.status(), rejection.body_text())
     }
 }

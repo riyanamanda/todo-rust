@@ -2,15 +2,17 @@ mod category;
 mod config;
 mod db;
 mod error;
+mod extract;
 mod health;
 mod logging;
 mod shutdown;
 mod state;
 
 use anyhow::{Context, Result};
-use axum::{Router, routing::get};
+use axum::{Router, http::StatusCode, routing::get};
 use category::{repository::CategoryRepository, service::CategoryService};
 use config::Config;
+use error::AppError;
 use state::AppState;
 use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
 use tracing::Level;
@@ -38,6 +40,8 @@ async fn main() -> Result<()> {
     let app = Router::new()
         .route("/health", get(health::health_check))
         .nest("/api", api)
+        .fallback(route_not_found)
+        .method_not_allowed_fallback(method_not_allowed)
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
@@ -61,4 +65,15 @@ async fn main() -> Result<()> {
     tracing::info!("server shutdown properly");
 
     Ok(())
+}
+
+async fn route_not_found() -> AppError {
+    AppError::NotFound("route not found".to_string())
+}
+
+async fn method_not_allowed() -> AppError {
+    AppError::Rejection(
+        StatusCode::METHOD_NOT_ALLOWED,
+        "method not allowed".to_string(),
+    )
 }

@@ -1,11 +1,15 @@
 use axum::{
-    Json, Router,
-    extract::{Path, State},
+    Router,
+    extract::{State},
     http::StatusCode,
     routing::get,
 };
 
-use crate::{error::AppError, state::AppState};
+use crate::{
+    error::AppError,
+    extract::{AppJson, AppPath},
+    state::AppState,
+};
 
 use super::model::{Category, CategoryInput};
 
@@ -20,39 +24,39 @@ pub fn routes() -> Router<AppState> {
     Router::new().nest("/v1", v1)
 }
 
-async fn list(State(state): State<AppState>) -> Result<Json<Vec<Category>>, AppError> {
+async fn list(State(state): State<AppState>) -> Result<AppJson<Vec<Category>>, AppError> {
     let categories = state.categories.list().await?;
-    Ok(Json(categories))
+    Ok(AppJson(categories))
 }
 
 async fn get_by_id(
     State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Result<Json<Category>, AppError> {
+    AppPath(id): AppPath<i64>,
+) -> Result<AppJson<Category>, AppError> {
     let category = state.categories.get(id).await?;
-    Ok(Json(category))
+    Ok(AppJson(category))
 }
 
 async fn create(
     State(state): State<AppState>,
-    Json(input): Json<CategoryInput>,
-) -> Result<(StatusCode, Json<Category>), AppError> {
+    AppJson(input): AppJson<CategoryInput>,
+) -> Result<(StatusCode, AppJson<Category>), AppError> {
     let category = state.categories.create(input).await?;
-    Ok((StatusCode::CREATED, Json(category)))
+    Ok((StatusCode::CREATED, AppJson(category)))
 }
 
 async fn update(
     State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(input): Json<CategoryInput>,
-) -> Result<Json<Category>, AppError> {
+    AppPath(id): AppPath<i64>,
+    AppJson(input): AppJson<CategoryInput>,
+) -> Result<AppJson<Category>, AppError> {
     let category = state.categories.update(id, input).await?;
-    Ok(Json(category))
+    Ok(AppJson(category))
 }
 
 async fn delete(
     State(state): State<AppState>,
-    Path(id): Path<i64>,
+    AppPath(id): AppPath<i64>,
 ) -> Result<StatusCode, AppError> {
     state.categories.delete(id).await?;
     Ok(StatusCode::NO_CONTENT)
