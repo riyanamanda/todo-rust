@@ -62,7 +62,8 @@ impl CategoryRepository {
                 WHERE id = $2
                 RETURNING id, name
             "#,
-            name, id
+            name,
+            id
         )
         .fetch_optional(&self.db)
         .await

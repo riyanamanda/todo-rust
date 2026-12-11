@@ -42,3 +42,9 @@ impl From<sqlx::Error> for AppError {
         AppError::Database(err)
     }
 }
+
+impl From<validator::ValidationErrors> for AppError {
+    fn from(errors: validator::ValidationErrors) -> Self {
+        AppError::Validation(errors.to_string().replace('\n', "; "))
+    }
+}
