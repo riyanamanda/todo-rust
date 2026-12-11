@@ -1,9 +1,4 @@
-use axum::{
-    Router,
-    extract::{State},
-    http::StatusCode,
-    routing::get,
-};
+use axum::{Router, extract::State, http::StatusCode, routing::get};
 
 use crate::{
     error::AppError,
