@@ -1,11 +1,17 @@
 use axum::{Router, extract::State, http::StatusCode, routing::get};
 
-use crate::{error::AppError, extract::AppJson, state::AppState};
+use crate::{
+    error::AppError,
+    extract::{AppJson, AppPath},
+    state::AppState,
+};
 
 use super::model::{TodoInput, TodoResponse};
 
 pub fn routes() -> Router<AppState> {
-    let v1 = Router::new().route("/todos", get(list).post(create));
+    let v1 = Router::new()
+        .route("/todos", get(list).post(create))
+        .route("/todos/{id}", get(get_by_id));
 
     Router::new().nest("/v1", v1)
 }
@@ -21,4 +27,12 @@ async fn create(
 ) -> Result<(StatusCode, AppJson<TodoResponse>), AppError> {
     let todo = state.todos.create(input).await?;
     Ok((StatusCode::CREATED, AppJson(todo)))
+}
+
+async fn get_by_id(
+    State(state): State<AppState>,
+    AppPath(id): AppPath<i64>,
+) -> Result<AppJson<TodoResponse>, AppError> {
+    let todo = state.todos.get(id).await?;
+    Ok(AppJson(todo))
 }

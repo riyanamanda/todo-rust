@@ -107,3 +107,40 @@ async fn list_returns_all_todos_ordered_by_id(db: PgPool) {
         ])
     );
 }
+
+#[sqlx::test]
+async fn get_returns_the_todo_with_its_category(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    let (_, created) = app
+        .post(
+            "/api/v1/todos",
+            json!({"title": "Learn Rust", "category_id": category_id}),
+        )
+        .await;
+    let id = created["id"].as_i64().unwrap();
+
+    let (status, body) = app.get(&format!("/api/v1/todos/{id}")).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, created);
+}
+
+#[sqlx::test]
+async fn get_unknown_id_returns_404(db: PgPool) {
+    let app = TestApp::new(db);
+
+    let (status, body) = app.get("/api/v1/todos/999999").await;
+
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["error"], "todo 999999 not found");
+}
+
+#[sqlx::test]
+async fn get_with_a_non_numeric_id_returns_400(db: PgPool) {
+    let app = TestApp::new(db);
+
+    let (status, _) = app.get("/api/v1/todos/abc").await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

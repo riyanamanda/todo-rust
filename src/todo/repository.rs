@@ -57,4 +57,25 @@ impl TodoRepository {
         .fetch_one(&self.db)
         .await
     }
+
+    pub async fn find_by_id(&self, id: i64) -> Result<Option<Todo>, sqlx::Error> {
+        sqlx::query_as!(
+            Todo,
+            r#"
+                SELECT
+                    td.id,
+                    td.title,
+                    td.completed,
+                    cat.id AS category_id,
+                    cat.name AS category_name
+                FROM todos td
+                JOIN categories cat
+                    ON cat.id = td.category_id
+                WHERE td.id = $1
+            "#,
+            id
+        )
+        .fetch_optional(&self.db)
+        .await
+    }
 }

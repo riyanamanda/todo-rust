@@ -33,6 +33,13 @@ impl TodoService {
             Err(err) => Err(err.into()),
         }
     }
+
+    pub async fn get(&self, id: i64) -> Result<TodoResponse, AppError> {
+        match self.repo.find_by_id(id).await? {
+            Some(todo) => Ok(todo.into()),
+            None => Err(AppError::NotFound(format!("todo {id} not found"))),
+        }
+    }
 }
 
 fn validate_input(mut input: TodoInput) -> Result<TodoInput, AppError> {
