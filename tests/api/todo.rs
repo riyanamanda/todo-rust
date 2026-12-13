@@ -13,7 +13,7 @@ async fn create_todo(app: &TestApp, title: &str, category_id: i64) -> i64 {
         )
         .await;
 
-    body["id"].as_i64().unwrap()
+    body["data"]["id"].as_i64().unwrap()
 }
 
 #[sqlx::test]
@@ -30,7 +30,7 @@ async fn create_returns_201_with_the_category_nested(db: PgPool) {
 
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(
-        body,
+        body["data"],
         json!({
             "id": 1,
             "title": "Learn Rust",
@@ -94,7 +94,7 @@ async fn list_returns_all_todos_ordered_by_id(db: PgPool) {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body,
+        body["data"],
         json!([
             {
                 "id": learn,
@@ -122,7 +122,7 @@ async fn get_returns_the_todo_with_its_category(db: PgPool) {
             json!({"title": "Learn Rust", "category_id": category_id}),
         )
         .await;
-    let id = created["id"].as_i64().unwrap();
+    let id = created["data"]["id"].as_i64().unwrap();
 
     let (status, body) = app.get(&format!("/api/v1/todos/{id}")).await;
 
@@ -161,7 +161,7 @@ async fn update_changes_only_the_fields_sent(db: PgPool) {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body,
+        body["data"],
         json!({
             "id": id,
             "title": "Learn Rust",
@@ -186,7 +186,10 @@ async fn update_moves_the_todo_to_another_category(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["category"], json!({"id": sport, "name": "Sport"}));
+    assert_eq!(
+        body["data"]["category"],
+        json!({"id": sport, "name": "Sport"})
+    );
 }
 
 #[sqlx::test]
@@ -297,7 +300,7 @@ async fn list_filters_by_category(db: PgPool) {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body,
+        body["data"],
         json!([{
             "id": learn,
             "title": "Learn Rust",
@@ -317,7 +320,7 @@ async fn list_with_an_unused_category_returns_an_empty_array(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body, json!([]));
+    assert_eq!(body["data"], json!([]));
 }
 
 #[sqlx::test]
@@ -341,8 +344,8 @@ async fn list_filters_by_completed(db: PgPool) {
     let (status, body) = app.get("/api/v1/todos?completed=true").await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body.as_array().unwrap().len(), 1);
-    assert_eq!(body[0]["id"], done);
+    assert_eq!(body["data"].as_array().unwrap().len(), 1);
+    assert_eq!(body["data"][0]["id"], done);
 }
 
 #[sqlx::test]
@@ -366,6 +369,85 @@ async fn list_combines_both_filters(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body.as_array().unwrap().len(), 1);
-    assert_eq!(body[0]["id"], read);
+    assert_eq!(body["data"].as_array().unwrap().len(), 1);
+    assert_eq!(body["data"][0]["id"], read);
+}
+
+#[sqlx::test]
+async fn list_paginates_with_page_and_per_page(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    create_todo(&app, "First", category_id).await;
+    create_todo(&app, "Second", category_id).await;
+    let third = create_todo(&app, "Third", category_id).await;
+
+    let (status, body) = app.get("/api/v1/todos?page=2&per_page=2").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["data"].as_array().unwrap().len(), 1);
+    assert_eq!(body["data"][0]["id"], third);
+    assert_eq!(
+        body["meta"],
+        json!({"page": 2, "per_page": 2, "total": 3, "total_pages": 2})
+    );
+}
+
+#[sqlx::test]
+async fn list_uses_20_per_page_by_default(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    for n in 1..=21 {
+        create_todo(&app, &format!("Todo {n}"), category_id).await;
+    }
+
+    let (status, body) = app.get("/api/v1/todos").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["data"].as_array().unwrap().len(), 20);
+    assert_eq!(
+        body["meta"],
+        json!({"page": 1, "per_page": 20, "total": 21, "total_pages": 2})
+    );
+}
+
+#[sqlx::test]
+async fn list_total_counts_only_the_filtered_todos(db: PgPool) {
+    let app = TestApp::new(db);
+    let education = create_category(&app, "Education").await;
+    let sport = create_category(&app, "Sport").await;
+    create_todo(&app, "Learn Rust", education).await;
+    create_todo(&app, "Morning Run", sport).await;
+
+    let (status, body) = app
+        .get(&format!("/api/v1/todos?category_id={education}"))
+        .await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["meta"]["total"], 1);
+}
+
+#[sqlx::test]
+async fn list_page_beyond_the_end_returns_empty_data(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    create_todo(&app, "Learn Rust", category_id).await;
+
+    let (status, body) = app.get("/api/v1/todos?page=5").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["data"], json!([]));
+    assert_eq!(body["meta"]["total"], 1);
+}
+
+#[sqlx::test]
+async fn list_rejects_invalid_pagination_with_400(db: PgPool) {
+    let app = TestApp::new(db);
+
+    let (status, body) = app.get("/api/v1/todos?page=0").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], "page: must be at least 1");
+
+    let (status, body) = app.get("/api/v1/todos?per_page=101").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], "per_page: must be between 1 and 100");
 }

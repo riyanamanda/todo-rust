@@ -3,6 +3,7 @@ use axum::{Router, extract::State, http::StatusCode, routing::get};
 use crate::{
     error::AppError,
     extract::{AppJson, AppPath},
+    response::Data,
     state::AppState,
 };
 
@@ -19,34 +20,34 @@ pub fn routes() -> Router<AppState> {
     Router::new().nest("/v1", v1)
 }
 
-async fn list(State(state): State<AppState>) -> Result<AppJson<Vec<Category>>, AppError> {
+async fn list(State(state): State<AppState>) -> Result<AppJson<Data<Vec<Category>>>, AppError> {
     let categories = state.categories.list().await?;
-    Ok(AppJson(categories))
+    Ok(AppJson(Data { data: categories }))
 }
 
 async fn get_by_id(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,
-) -> Result<AppJson<Category>, AppError> {
+) -> Result<AppJson<Data<Category>>, AppError> {
     let category = state.categories.get(id).await?;
-    Ok(AppJson(category))
+    Ok(AppJson(Data { data: category }))
 }
 
 async fn create(
     State(state): State<AppState>,
     AppJson(input): AppJson<CategoryInput>,
-) -> Result<(StatusCode, AppJson<Category>), AppError> {
+) -> Result<(StatusCode, AppJson<Data<Category>>), AppError> {
     let category = state.categories.create(input).await?;
-    Ok((StatusCode::CREATED, AppJson(category)))
+    Ok((StatusCode::CREATED, AppJson(Data { data: category })))
 }
 
 async fn update(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,
     AppJson(input): AppJson<CategoryInput>,
-) -> Result<AppJson<Category>, AppError> {
+) -> Result<AppJson<Data<Category>>, AppError> {
     let category = state.categories.update(id, input).await?;
-    Ok(AppJson(category))
+    Ok(AppJson(Data { data: category }))
 }
 
 async fn delete(

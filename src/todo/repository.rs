@@ -16,6 +16,8 @@ impl TodoRepository {
         &self,
         category_id: Option<i64>,
         completed: Option<bool>,
+        limit: i64,
+        offset: i64,
     ) -> Result<Vec<Todo>, sqlx::Error> {
         sqlx::query_as!(
             Todo,
@@ -32,11 +34,34 @@ impl TodoRepository {
                 WHERE ($1::BIGINT IS NULL OR td.category_id = $1)
                     AND ($2::BOOLEAN IS NULL OR td.completed = $2)
                 ORDER BY td.id
+                LIMIT $3
+                OFFSET $4
+            "#,
+            category_id,
+            completed,
+            limit,
+            offset
+        )
+        .fetch_all(&self.db)
+        .await
+    }
+
+    pub async fn count(
+        &self,
+        category_id: Option<i64>,
+        completed: Option<bool>,
+    ) -> Result<i64, sqlx::Error> {
+        sqlx::query_scalar!(
+            r#"
+                SELECT COUNT(*) AS "total!"
+                FROM todos td
+                WHERE ($1::BIGINT IS NULL OR td.category_id = $1)
+                    AND ($2::BOOLEAN IS NULL OR td.completed = $2)
             "#,
             category_id,
             completed
         )
-        .fetch_all(&self.db)
+        .fetch_one(&self.db)
         .await
     }
 

@@ -13,7 +13,7 @@ async fn create_returns_201_and_the_new_category(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::CREATED);
-    assert_eq!(body["name"], "Education");
+    assert_eq!(body["data"]["name"], "Education");
 }
 
 #[sqlx::test]
@@ -50,7 +50,7 @@ async fn list_returns_all_categories_ordered_by_id(db: PgPool) {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body,
+        body["data"],
         json!([
             {"id": 1, "name": "Education"},
             {"id": 2, "name": "Work"}
@@ -81,7 +81,7 @@ async fn update_renames_the_category(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["name"], "Learning");
+    assert_eq!(body["data"]["name"], "Learning");
 }
 
 #[sqlx::test]

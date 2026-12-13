@@ -3,6 +3,8 @@ use axum::{Router, extract::State, http::StatusCode, routing::get};
 use crate::{
     error::AppError,
     extract::{AppJson, AppPath, AppQuery},
+    pagination::{Page, Pagination},
+    response::Data,
     state::AppState,
 };
 
@@ -19,34 +21,35 @@ pub fn routes() -> Router<AppState> {
 async fn list(
     State(state): State<AppState>,
     AppQuery(filter): AppQuery<TodoFilter>,
-) -> Result<AppJson<Vec<TodoResponse>>, AppError> {
-    let todos = state.todos.list(filter).await?;
+    AppQuery(pagination): AppQuery<Pagination>,
+) -> Result<AppJson<Page<TodoResponse>>, AppError> {
+    let todos = state.todos.list(filter, pagination).await?;
     Ok(AppJson(todos))
 }
 
 async fn create(
     State(state): State<AppState>,
     AppJson(input): AppJson<TodoInput>,
-) -> Result<(StatusCode, AppJson<TodoResponse>), AppError> {
+) -> Result<(StatusCode, AppJson<Data<TodoResponse>>), AppError> {
     let todo = state.todos.create(input).await?;
-    Ok((StatusCode::CREATED, AppJson(todo)))
+    Ok((StatusCode::CREATED, AppJson(Data { data: todo })))
 }
 
 async fn get_by_id(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,
-) -> Result<AppJson<TodoResponse>, AppError> {
+) -> Result<AppJson<Data<TodoResponse>>, AppError> {
     let todo = state.todos.get(id).await?;
-    Ok(AppJson(todo))
+    Ok(AppJson(Data { data: todo }))
 }
 
 async fn update(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,
     AppJson(input): AppJson<TodoPatch>,
-) -> Result<AppJson<TodoResponse>, AppError> {
+) -> Result<AppJson<Data<TodoResponse>>, AppError> {
     let todo = state.todos.update(id, input).await?;
-    Ok(AppJson(todo))
+    Ok(AppJson(Data { data: todo }))
 }
 
 async fn delete(

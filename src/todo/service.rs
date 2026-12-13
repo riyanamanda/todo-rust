@@ -1,6 +1,10 @@
 use validator::Validate;
 
-use crate::{db::is_foreign_key_violation, error::AppError};
+use crate::{
+    db::is_foreign_key_violation,
+    error::AppError,
+    pagination::{Page, Pagination},
+};
 
 use super::model::{TodoFilter, TodoInput, TodoPatch, TodoResponse};
 use super::repository::TodoRepository;
@@ -15,14 +19,30 @@ impl TodoService {
         Self { repo }
     }
 
-    pub async fn list(&self, filter: TodoFilter) -> Result<Vec<TodoResponse>, AppError> {
+    pub async fn list(
+        &self,
+        filter: TodoFilter,
+        pagination: Pagination,
+    ) -> Result<Page<TodoResponse>, AppError> {
+        pagination.validate()?;
+
         let rows = self
             .repo
-            .find_all(filter.category_id, filter.completed)
+            .find_all(
+                filter.category_id,
+                filter.completed,
+                pagination.per_page,
+                pagination.offset(),
+            )
+            .await?;
+
+        let total = self
+            .repo
+            .count(filter.category_id, filter.completed)
             .await?;
         let todos: Vec<TodoResponse> = rows.into_iter().map(TodoResponse::from).collect();
 
-        Ok(todos)
+        Ok(Page::new(todos, &pagination, total))
     }
 
     pub async fn get(&self, id: i64) -> Result<TodoResponse, AppError> {
