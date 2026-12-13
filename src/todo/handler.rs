@@ -6,12 +6,12 @@ use crate::{
     state::AppState,
 };
 
-use super::model::{TodoInput, TodoResponse};
+use super::model::{TodoInput, TodoPatch, TodoResponse};
 
 pub fn routes() -> Router<AppState> {
     let v1 = Router::new()
         .route("/todos", get(list).post(create))
-        .route("/todos/{id}", get(get_by_id));
+        .route("/todos/{id}", get(get_by_id).patch(update));
 
     Router::new().nest("/v1", v1)
 }
@@ -34,5 +34,14 @@ async fn get_by_id(
     AppPath(id): AppPath<i64>,
 ) -> Result<AppJson<TodoResponse>, AppError> {
     let todo = state.todos.get(id).await?;
+    Ok(AppJson(todo))
+}
+
+async fn update(
+    State(state): State<AppState>,
+    AppPath(id): AppPath<i64>,
+    AppJson(input): AppJson<TodoPatch>,
+) -> Result<AppJson<TodoResponse>, AppError> {
+    let todo = state.todos.update(id, input).await?;
     Ok(AppJson(todo))
 }

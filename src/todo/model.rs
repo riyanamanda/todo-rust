@@ -27,6 +27,15 @@ pub struct TodoInput {
     pub category_id: i64,
 }
 
+#[derive(Debug, Deserialize, Validate)]
+#[serde(deny_unknown_fields)]
+pub struct TodoPatch {
+    #[validate(length(min = 1, max = 200, message = "must be 1-200 characters"))]
+    pub title: Option<String>,
+    pub completed: Option<bool>,
+    pub category_id: Option<i64>,
+}
+
 impl From<Todo> for TodoResponse {
     fn from(row: Todo) -> Self {
         Self {

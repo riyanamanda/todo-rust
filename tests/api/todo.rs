@@ -4,6 +4,18 @@ use sqlx::PgPool;
 
 use crate::helpers::{TestApp, create_category};
 
+// create a todo through the API and return its id
+async fn create_todo(app: &TestApp, title: &str, category_id: i64) -> i64 {
+    let (_, body) = app
+        .post(
+            "/api/v1/todos",
+            json!({"title": title, "category_id": category_id}),
+        )
+        .await;
+
+    body["id"].as_i64().unwrap()
+}
+
 #[sqlx::test]
 async fn create_returns_201_with_the_category_nested(db: PgPool) {
     let app = TestApp::new(db);
@@ -75,16 +87,8 @@ async fn list_returns_all_todos_ordered_by_id(db: PgPool) {
     let app = TestApp::new(db);
     let education = create_category(&app, "Education").await;
     let sport = create_category(&app, "Sport").await;
-    app.post(
-        "/api/v1/todos",
-        json!({"title": "Learn Rust", "category_id": education}),
-    )
-    .await;
-    app.post(
-        "/api/v1/todos",
-        json!({"title": "Morning run", "category_id": sport}),
-    )
-    .await;
+    let learn = create_todo(&app, "Learn Rust", education).await;
+    let morning = create_todo(&app, "Morning Run", sport).await;
 
     let (status, body) = app.get("/api/v1/todos").await;
 
@@ -93,14 +97,14 @@ async fn list_returns_all_todos_ordered_by_id(db: PgPool) {
         body,
         json!([
             {
-                "id": 1,
+                "id": learn,
                 "title": "Learn Rust",
                 "completed": false,
                 "category": {"id": education, "name": "Education"}
             },
             {
-                "id": 2,
-                "title": "Morning run",
+                "id": morning,
+                "title": "Morning Run",
                 "completed": false,
                 "category": {"id": sport, "name": "Sport"}
             }
@@ -143,4 +147,100 @@ async fn get_with_a_non_numeric_id_returns_400(db: PgPool) {
     let (status, _) = app.get("/api/v1/todos/abc").await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test]
+async fn update_changes_only_the_fields_sent(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    let id = create_todo(&app, "Learn Rust", category_id).await;
+
+    let (status, body) = app
+        .patch(&format!("/api/v1/todos/{id}"), json!({"completed": true}))
+        .await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        json!({
+            "id": id,
+            "title": "Learn Rust",
+            "completed": true,
+            "category": {"id": category_id, "name": "Education"}
+        })
+    );
+}
+
+#[sqlx::test]
+async fn update_moves_the_todo_to_another_category(db: PgPool) {
+    let app = TestApp::new(db);
+    let education = create_category(&app, "Education").await;
+    let sport = create_category(&app, "Sport").await;
+    let id = create_todo(&app, "Learn Rust", education).await;
+
+    let (status, body) = app
+        .patch(
+            &format!("/api/v1/todos/{id}"),
+            json!({"category_id": sport}),
+        )
+        .await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["category"], json!({"id": sport, "name": "Sport"}));
+}
+
+#[sqlx::test]
+async fn update_rejects_an_unknown_category_with_400(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    let id = create_todo(&app, "Learn Rust", category_id).await;
+
+    let (status, body) = app
+        .patch(
+            &format!("/api/v1/todos/{id}"),
+            json!({"category_id": 999999}),
+        )
+        .await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], "category 999999 does not exist");
+}
+
+#[sqlx::test]
+async fn update_rejects_a_blank_title_with_400(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    let id = create_todo(&app, "Learn Rust", category_id).await;
+
+    let (status, body) = app
+        .patch(&format!("/api/v1/todos/{id}"), json!({"title": "   "}))
+        .await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], "title: must be 1-200 characters");
+}
+
+#[sqlx::test]
+async fn update_rejects_an_unknown_field_with_422(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    let id = create_todo(&app, "Learn Rust", category_id).await;
+
+    let (status, _) = app
+        .patch(&format!("/api/v1/todos/{id}"), json!({"titel": "typo"}))
+        .await;
+
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[sqlx::test]
+async fn update_unknown_id_returns_404(db: PgPool) {
+    let app = TestApp::new(db);
+
+    let (status, body) = app
+        .patch("/api/v1/todos/999999", json!({"completed": true}))
+        .await;
+
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["error"], "todo 999999 not found");
 }

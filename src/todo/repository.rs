@@ -78,4 +78,42 @@ impl TodoRepository {
         .fetch_optional(&self.db)
         .await
     }
+
+    pub async fn update(
+        &self,
+        id: i64,
+        title: Option<&str>,
+        completed: Option<bool>,
+        category_id: Option<i64>,
+    ) -> Result<Option<Todo>, sqlx::Error> {
+        sqlx::query_as!(
+            Todo,
+            r#"
+                WITH updated AS (
+                    UPDATE todos
+                    SET
+                        title = COALESCE($2, title),
+                        completed = COALESCE($3, completed),
+                        category_id = COALESCE($4, category_id)
+                    WHERE id = $1
+                    RETURNING id, title, completed, category_id
+                )
+                SELECT
+                    upd.id,
+                    upd.title,
+                    upd.completed,
+                    cat.id AS category_id,
+                    cat.name AS category_name
+                FROM updated upd
+                JOIN categories cat
+                    ON cat.id = upd.category_id
+            "#,
+            id,
+            title,
+            completed,
+            category_id
+        )
+        .fetch_optional(&self.db)
+        .await
+    }
 }
