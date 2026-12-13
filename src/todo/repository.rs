@@ -12,7 +12,11 @@ impl TodoRepository {
         Self { db }
     }
 
-    pub async fn find_all(&self) -> Result<Vec<Todo>, sqlx::Error> {
+    pub async fn find_all(
+        &self,
+        category_id: Option<i64>,
+        completed: Option<bool>,
+    ) -> Result<Vec<Todo>, sqlx::Error> {
         sqlx::query_as!(
             Todo,
             r#"
@@ -25,8 +29,12 @@ impl TodoRepository {
                 FROM todos td
                 JOIN categories cat
                     ON cat.id = td.category_id
+                WHERE ($1::BIGINT IS NULL OR td.category_id = $1)
+                    AND ($2::BOOLEAN IS NULL OR td.completed = $2)
                 ORDER BY td.id
-            "#
+            "#,
+            category_id,
+            completed
         )
         .fetch_all(&self.db)
         .await

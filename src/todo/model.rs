@@ -27,6 +27,12 @@ pub struct TodoInput {
     pub category_id: i64,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct TodoFilter {
+    pub category_id: Option<i64>,
+    pub completed: Option<bool>,
+}
+
 #[derive(Debug, Deserialize, Validate)]
 #[serde(deny_unknown_fields)]
 pub struct TodoPatch {

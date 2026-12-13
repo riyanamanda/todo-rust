@@ -2,11 +2,11 @@ use axum::{Router, extract::State, http::StatusCode, routing::get};
 
 use crate::{
     error::AppError,
-    extract::{AppJson, AppPath},
+    extract::{AppJson, AppPath, AppQuery},
     state::AppState,
 };
 
-use super::model::{TodoInput, TodoPatch, TodoResponse};
+use super::model::{TodoFilter, TodoInput, TodoPatch, TodoResponse};
 
 pub fn routes() -> Router<AppState> {
     let v1 = Router::new()
@@ -16,8 +16,11 @@ pub fn routes() -> Router<AppState> {
     Router::new().nest("/v1", v1)
 }
 
-async fn list(State(state): State<AppState>) -> Result<AppJson<Vec<TodoResponse>>, AppError> {
-    let todos = state.todos.list().await?;
+async fn list(
+    State(state): State<AppState>,
+    AppQuery(filter): AppQuery<TodoFilter>,
+) -> Result<AppJson<Vec<TodoResponse>>, AppError> {
+    let todos = state.todos.list(filter).await?;
     Ok(AppJson(todos))
 }
 

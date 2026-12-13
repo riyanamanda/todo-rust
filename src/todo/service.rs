@@ -2,7 +2,7 @@ use validator::Validate;
 
 use crate::{db::is_foreign_key_violation, error::AppError};
 
-use super::model::{TodoInput, TodoPatch, TodoResponse};
+use super::model::{TodoFilter, TodoInput, TodoPatch, TodoResponse};
 use super::repository::TodoRepository;
 
 #[derive(Clone)]
@@ -15,8 +15,11 @@ impl TodoService {
         Self { repo }
     }
 
-    pub async fn list(&self) -> Result<Vec<TodoResponse>, AppError> {
-        let rows = self.repo.find_all().await?;
+    pub async fn list(&self, filter: TodoFilter) -> Result<Vec<TodoResponse>, AppError> {
+        let rows = self
+            .repo
+            .find_all(filter.category_id, filter.completed)
+            .await?;
         let todos: Vec<TodoResponse> = rows.into_iter().map(TodoResponse::from).collect();
 
         Ok(todos)
