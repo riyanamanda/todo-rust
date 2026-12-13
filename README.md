@@ -1,0 +1,223 @@
+# Todo API
+
+A REST API for todos grouped into categories, written in Rust with
+[axum](https://github.com/tokio-rs/axum), [sqlx](https://github.com/launchbadge/sqlx)
+and PostgreSQL.
+
+- CRUD for categories and todos, with each todo returning its category
+- Filtering and offset pagination on the todo list
+- Input validation and consistent JSON responses for success and error
+- SQL checked against the database at compile time, with an offline cache for builds without one
+- Migrations embedded in the binary and applied on startup
+- Graceful shutdown on Ctrl+C and SIGTERM
+- A small Docker image (distroless, non-root)
+
+## Try it
+
+You need [Docker](https://docs.docker.com/get-docker/) and GNU Make
+(on Windows: `winget install ezwinports.make`).
+
+**1. Start PostgreSQL**
+
+```sh
+docker run -d --name todo-postgres -p 5432:5432 \
+  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=todo_db postgres:17
+```
+
+**2. Build and run the API**
+
+```sh
+make docker-build
+make docker-run
+```
+
+The API listens on `http://localhost:8080` and creates its tables on first start.
+Stop it with `make docker-stop` from another terminal.
+
+> On Linux, `host.docker.internal` (which the container uses to reach PostgreSQL
+> on your machine) is not defined by default. Add
+> `--add-host=host.docker.internal:host-gateway` to the `docker run` line of the
+> `docker-run` target in the [Makefile](Makefile).
+
+**3. Send requests**
+
+Open [api.http](api.http) and send the requests from top to bottom, with the
+[REST Client](https://marketplace.visualstudio.com/items?itemName=humao.rest-client)
+extension for VS Code or directly in a JetBrains IDE. Each request title ends with
+the status code it should return. Or use curl:
+
+```sh
+curl -X POST localhost:8080/api/v1/categories \
+  -H "Content-Type: application/json" -d '{"name":"Work"}'
+```
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/health` | `200` when the database is reachable, `503` when it is not |
+| `GET` | `/api/v1/categories` | List all categories |
+| `POST` | `/api/v1/categories` | Create a category |
+| `GET` | `/api/v1/categories/{id}` | Get a category |
+| `PATCH` | `/api/v1/categories/{id}` | Rename a category |
+| `DELETE` | `/api/v1/categories/{id}` | Delete a category that no todo uses |
+| `GET` | `/api/v1/todos` | List todos, filtered and paginated |
+| `POST` | `/api/v1/todos` | Create a todo |
+| `GET` | `/api/v1/todos/{id}` | Get a todo |
+| `PATCH` | `/api/v1/todos/{id}` | Update the fields sent, leave the others as they are |
+| `DELETE` | `/api/v1/todos/{id}` | Delete a todo |
+
+### Request bodies
+
+| Body | Fields |
+|---|---|
+| Category | `name`: 1–50 characters after trimming, unique |
+| New todo | `title`: 1–200 characters after trimming; `category_id`: an existing category |
+| Todo update | Any of `title`, `completed`, `category_id`; any other field is rejected |
+
+### Query parameters for `GET /api/v1/todos`
+
+| Parameter | Values | Default |
+|---|---|---|
+| `category_id` | a category id | all categories |
+| `completed` | `true` or `false` | both |
+| `page` | 1 or more | `1` |
+| `per_page` | 1 to 100 | `20` |
+
+Todos are ordered by id. Example: `/api/v1/todos?category_id=1&completed=false&page=2&per_page=10`.
+
+### Responses
+
+A single resource is wrapped in `data`:
+
+```json
+{
+  "data": {
+    "id": 1,
+    "title": "Learn Rust",
+    "completed": false,
+    "category": { "id": 1, "name": "Work" }
+  }
+}
+```
+
+The todo list adds `meta`:
+
+```json
+{
+  "data": [ ... ],
+  "meta": { "page": 1, "per_page": 20, "total": 42, "total_pages": 3 }
+}
+```
+
+The category list returns `{"data": [...]}` without `meta`, as it is not paginated.
+`DELETE` returns `204` with no body.
+
+Every error has the same shape:
+
+```json
+{ "error": "todo 99 not found" }
+```
+
+| Status | When |
+|---|---|
+| `400` | Validation failed, unknown `category_id` on a todo, malformed JSON, invalid id or query parameter |
+| `404` | The resource or route does not exist |
+| `405` | The route exists but not with this method |
+| `409` | Duplicate category name, or deleting a category that todos still use |
+| `415` | The body is not sent as `Content-Type: application/json` |
+| `422` | The JSON is valid but does not fit: a missing field, a wrong type, an unknown field on update |
+| `500` | Unexpected database error (details go to the server log, not the response) |
+
+## Local development
+
+Requirements:
+
+- Rust (stable, edition 2024)
+- PostgreSQL, for example the container from [Try it](#try-it)
+- sqlx-cli: `cargo install sqlx-cli --no-default-features --features postgres,rustls`
+- GNU Make
+
+```sh
+cp .env.example .env   # local settings; the defaults match the container above
+make migrate           # create the tables (see the note below)
+make run
+```
+
+The `query!` and `query_as!` macros check every SQL query against `DATABASE_URL`
+while compiling, so the database needs its tables before the first build. That is
+why `make migrate` comes before `make run`. After that, the app applies any new
+migration itself on startup.
+
+### Make commands
+
+Run `make` to print this list.
+
+| Command | What it does |
+|---|---|
+| `make run` | Start the server |
+| `make test` | Run all tests; each API test gets its own temporary database |
+| `make fmt` | Format the code |
+| `make lint` | Check formatting and clippy warnings |
+| `make migrate` | Apply new migrations with sqlx-cli |
+| `make prepare` | Refresh `.sqlx/` after changing a query |
+| `make prepare-check` | Fail if `.sqlx/` is out of date |
+| `make offline-check` | Compile without a database, as the Docker build does |
+| `make ci` | `lint`, `test` and `prepare-check`, to run before pushing |
+| `make docker-build` | Build the Docker image |
+| `make docker-run` | Run the image in the foreground |
+| `make docker-stop` | Stop it with SIGTERM |
+
+### Configuration
+
+Settings come from environment variables, read from `.env` when that file exists.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `APP_HOST` | yes | `0.0.0.0` in Docker | Address to listen on |
+| `APP_PORT` | yes | `8080` in Docker | Port to listen on |
+| `APP_LOG` | no | `info` | Log filter, e.g. `debug` or `todo_app=debug,tower_http=info` |
+| `DB_HOST` | yes | | PostgreSQL host |
+| `DB_PORT` | yes | | PostgreSQL port |
+| `DB_USERNAME` | yes | | PostgreSQL user |
+| `DB_PASSWORD` | yes | | PostgreSQL password |
+| `DB_NAME` | yes | | Database name |
+| `DB_MAX_CONNS` | no | `10` | Size of the connection pool |
+| `DATABASE_URL` | for tools | | Used by sqlx-cli, the query macros and the tests, never by the running app |
+
+### Working rules
+
+- **Changed a SQL query?** Run `make prepare` and commit `.sqlx/` with it.
+  The Docker build has no database and compiles from that cache.
+- **New migration:** `sqlx migrate add -r <name>`. Never edit a migration that has
+  already run: the app refuses to start when an applied migration's checksum changes.
+  Create a new one instead.
+- Migration files stay LF on every OS (see [.gitattributes](.gitattributes)),
+  since a CRLF checkout would change their checksum.
+
+## Project layout
+
+Each domain has its own folder with three layers: the **handler** speaks HTTP,
+the **service** holds the rules and validation, the **repository** runs SQL.
+
+```
+src/
+├── main.rs          startup: config, logging, database, migrations, server
+├── app.rs           router, request logging, 404 and 405 fallbacks
+├── config.rs        environment variables
+├── db.rs            connection pool, migrations, constraint error helpers
+├── error.rs         AppError and its JSON error response
+├── extract.rs       JSON, path and query extractors that return JSON errors
+├── pagination.rs    page and per_page parameters, paginated response
+├── response.rs      the {"data": ...} wrapper
+├── health.rs        GET /health
+├── logging.rs       tracing setup
+├── shutdown.rs      Ctrl+C and SIGTERM handling
+├── state.rs         state shared by all handlers
+├── category/        handler, service, repository, model
+└── todo/            handler, service, repository, model
+migrations/          SQL migrations, embedded into the binary
+tests/api/           HTTP tests against a real database
+.sqlx/               cached query metadata for offline builds
+api.http             example requests
+```

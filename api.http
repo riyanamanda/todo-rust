@@ -1,0 +1,133 @@
+# Todo API: requests you can send straight from your editor.
+#
+# VS Code: install the "REST Client" extension (humao.rest-client),
+#          then click "Send Request" above a request.
+# JetBrains IDEs (RustRover, IntelliJ IDEA): supported out of the box.
+#
+# Start the server first (`make run` or `make docker-run`), then send the
+# requests from top to bottom. They tell a story on an empty database:
+# the ids below are what a fresh database hands out.
+#
+# Database not empty, or running the story a second time? Ids keep counting
+# up (2, 3, ...), so set @categoryId and @todoId to the ids that the two
+# "create (201)" requests return.
+#
+# Every request title ends with the status code it should return.
+
+@host = http://localhost:8080
+@categoryId = 1
+@todoId = 1
+
+
+### Health: database reachable (200)
+GET {{host}}/health
+
+
+### Categories: create (201)
+POST {{host}}/api/v1/categories
+Content-Type: application/json
+
+{
+  "name": "Work"
+}
+
+### Categories: duplicate name (409)
+POST {{host}}/api/v1/categories
+Content-Type: application/json
+
+{
+  "name": "Work"
+}
+
+### Categories: blank name, spaces are trimmed first (400)
+POST {{host}}/api/v1/categories
+Content-Type: application/json
+
+{
+  "name": "   "
+}
+
+### Categories: list (200)
+GET {{host}}/api/v1/categories
+
+### Categories: get one (200)
+GET {{host}}/api/v1/categories/{{categoryId}}
+
+### Categories: rename (200)
+PATCH {{host}}/api/v1/categories/{{categoryId}}
+Content-Type: application/json
+
+{
+  "name": "Office"
+}
+
+### Categories: unknown id (404)
+GET {{host}}/api/v1/categories/999
+
+
+### Todos: create (201)
+POST {{host}}/api/v1/todos
+Content-Type: application/json
+
+{
+  "title": "Learn Rust",
+  "category_id": {{categoryId}}
+}
+
+### Todos: unknown category (400)
+POST {{host}}/api/v1/todos
+Content-Type: application/json
+
+{
+  "title": "Orphan todo",
+  "category_id": 999
+}
+
+### Todos: missing category_id (422)
+POST {{host}}/api/v1/todos
+Content-Type: application/json
+
+{
+  "title": "No category"
+}
+
+### Todos: get one, with its category nested (200)
+GET {{host}}/api/v1/todos/{{todoId}}
+
+### Todos: mark as completed, only the fields sent change (200)
+PATCH {{host}}/api/v1/todos/{{todoId}}
+Content-Type: application/json
+
+{
+  "completed": true
+}
+
+### Todos: unknown field is rejected (422)
+PATCH {{host}}/api/v1/todos/{{todoId}}
+Content-Type: application/json
+
+{
+  "done": true
+}
+
+### Todos: list, page 1 with 20 per page by default (200)
+GET {{host}}/api/v1/todos
+
+### Todos: filter by category and status, with pagination (200)
+GET {{host}}/api/v1/todos?category_id={{categoryId}}&completed=true&page=1&per_page=10
+
+### Todos: invalid pagination (400)
+GET {{host}}/api/v1/todos?page=0&per_page=500
+
+
+### Categories: delete while a todo still uses it (409)
+DELETE {{host}}/api/v1/categories/{{categoryId}}
+
+### Todos: delete (204)
+DELETE {{host}}/api/v1/todos/{{todoId}}
+
+### Todos: the deleted todo is gone (404)
+GET {{host}}/api/v1/todos/{{todoId}}
+
+### Categories: delete, now that no todo uses it (204)
+DELETE {{host}}/api/v1/categories/{{categoryId}}
