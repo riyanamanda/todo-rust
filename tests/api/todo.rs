@@ -12,7 +12,7 @@ async fn create_returns_201_with_the_category_nested(db: PgPool) {
     let (status, body) = app
         .post(
             "/api/v1/todos",
-            json!({"title": " Learn Rust ", "category_id": category_id}),
+            json!({"title": "  Learn Rust  ", "category_id": category_id}),
         )
         .await;
 
@@ -25,7 +25,22 @@ async fn create_returns_201_with_the_category_nested(db: PgPool) {
             "completed": false,
             "category": {"id": category_id, "name": "Education"}
         })
-    )
+    );
+}
+
+#[sqlx::test]
+async fn create_rejects_an_unknown_category_with_400(db: PgPool) {
+    let app = TestApp::new(db);
+
+    let (status, body) = app
+        .post(
+            "/api/v1/todos",
+            json!({"title": "Learn Rust", "category_id": 999999}),
+        )
+        .await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], "category 999999 does not exist");
 }
 
 #[sqlx::test]
@@ -45,14 +60,14 @@ async fn create_rejects_a_blank_title_with_400(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn create_reject_a_missing_category_id_with_422(db: PgPool) {
+async fn create_rejects_a_missing_category_id_with_422(db: PgPool) {
     let app = TestApp::new(db);
 
     let (status, _) = app
         .post("/api/v1/todos", json!({"title": "Learn Rust"}))
         .await;
 
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY)
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[sqlx::test]
@@ -60,7 +75,6 @@ async fn list_returns_all_todos_ordered_by_id(db: PgPool) {
     let app = TestApp::new(db);
     let education = create_category(&app, "Education").await;
     let sport = create_category(&app, "Sport").await;
-
     app.post(
         "/api/v1/todos",
         json!({"title": "Learn Rust", "category_id": education}),
@@ -68,7 +82,7 @@ async fn list_returns_all_todos_ordered_by_id(db: PgPool) {
     .await;
     app.post(
         "/api/v1/todos",
-        json!({"title": "Learn Rust 2", "category_id": sport}),
+        json!({"title": "Morning run", "category_id": sport}),
     )
     .await;
 
@@ -86,10 +100,10 @@ async fn list_returns_all_todos_ordered_by_id(db: PgPool) {
             },
             {
                 "id": 2,
-                "title": "Learn Rust 2",
+                "title": "Morning run",
                 "completed": false,
                 "category": {"id": sport, "name": "Sport"}
             }
         ])
-    )
+    );
 }
