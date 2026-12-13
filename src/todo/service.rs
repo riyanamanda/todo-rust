@@ -41,3 +41,6 @@ fn validate_input(mut input: TodoInput) -> Result<TodoInput, AppError> {
 
     Ok(input)
 }
+
+#[cfg(test)]
+mod tests;
