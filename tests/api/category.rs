@@ -2,14 +2,7 @@ use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::helpers::TestApp;
-
-// create a category through the API and return its id
-async fn create_category(app: &TestApp, name: &str) -> i64 {
-    let (_, body) = app.post("/api/v1/categories", json!({"name": name})).await;
-
-    body["id"].as_i64().unwrap()
-}
+use crate::helpers::{TestApp, create_category};
 
 #[sqlx::test]
 async fn create_returns_201_and_the_new_category(db: PgPool) {

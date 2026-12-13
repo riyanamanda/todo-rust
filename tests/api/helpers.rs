@@ -3,7 +3,7 @@ use axum::{
     body::Body,
     http::{Method, Request, StatusCode},
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
@@ -60,4 +60,11 @@ impl TestApp {
 
         (status, json)
     }
+}
+
+// create a category through the API and return its id
+pub async fn create_category(app: &TestApp, name: &str) -> i64 {
+    let (_, body) = app.post("/api/v1/categories", json!({"name": name})).await;
+
+    body["id"].as_i64().unwrap()
 }
