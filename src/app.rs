@@ -8,18 +8,24 @@ use crate::{
     error::AppError,
     health,
     state::AppState,
+    todo::{self, repository::TodoRepository, service::TodoService},
 };
 
 pub fn build(db: PgPool) -> Router {
     let category_repo = CategoryRepository::new(db.clone());
     let category_service = CategoryService::new(category_repo);
+    let todo_repo = TodoRepository::new(db.clone());
+    let todo_service = TodoService::new(todo_repo);
 
     let state = AppState {
         db,
         categories: category_service,
+        todos: todo_service,
     };
 
-    let api = Router::new().merge(category::handler::routes());
+    let api = Router::new()
+        .merge(category::handler::routes())
+        .merge(todo::handler::routes());
 
     Router::new()
         .route("/health", get(health::health_check))

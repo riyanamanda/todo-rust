@@ -1,4 +1,7 @@
-use crate::error::AppError;
+use crate::{
+    db::{is_foreign_key_violation, is_unique_violation},
+    error::AppError,
+};
 use validator::Validate;
 
 use super::model::{Category, CategoryInput};
@@ -68,16 +71,6 @@ fn validate_input(mut input: CategoryInput) -> Result<CategoryInput, AppError> {
 
 fn name_taken(name: &str) -> AppError {
     AppError::Conflict(format!("category `{name}` already exists"))
-}
-
-fn is_unique_violation(err: &sqlx::Error) -> bool {
-    err.as_database_error()
-        .is_some_and(|db_err| db_err.is_unique_violation())
-}
-
-fn is_foreign_key_violation(err: &sqlx::Error) -> bool {
-    err.as_database_error()
-        .is_some_and(|db_err| db_err.is_foreign_key_violation())
 }
 
 #[cfg(test)]

@@ -26,3 +26,13 @@ pub async fn connect(config: &Config) -> Result<PgPool> {
             )
         })
 }
+
+pub fn is_unique_violation(err: &sqlx::Error) -> bool {
+    err.as_database_error()
+        .is_some_and(|db_err| db_err.is_unique_violation())
+}
+
+pub fn is_foreign_key_violation(err: &sqlx::Error) -> bool {
+    err.as_database_error()
+        .is_some_and(|db_err| db_err.is_foreign_key_violation())
+}
