@@ -11,7 +11,7 @@ use super::model::{TodoInput, TodoPatch, TodoResponse};
 pub fn routes() -> Router<AppState> {
     let v1 = Router::new()
         .route("/todos", get(list).post(create))
-        .route("/todos/{id}", get(get_by_id).patch(update));
+        .route("/todos/{id}", get(get_by_id).patch(update).delete(delete));
 
     Router::new().nest("/v1", v1)
 }
@@ -44,4 +44,12 @@ async fn update(
 ) -> Result<AppJson<TodoResponse>, AppError> {
     let todo = state.todos.update(id, input).await?;
     Ok(AppJson(todo))
+}
+
+async fn delete(
+    State(state): State<AppState>,
+    AppPath(id): AppPath<i64>,
+) -> Result<StatusCode, AppError> {
+    state.todos.delete(id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

@@ -116,4 +116,18 @@ impl TodoRepository {
         .fetch_optional(&self.db)
         .await
     }
+
+    pub async fn delete(&self, id: i64) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query!(
+            r#"
+                DELETE FROM todos
+                WHERE id = $1
+            "#,
+            id
+        )
+        .execute(&self.db)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
 }

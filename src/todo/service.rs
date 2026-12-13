@@ -64,6 +64,14 @@ impl TodoService {
             },
         }
     }
+
+    pub async fn delete(&self, id: i64) -> Result<(), AppError> {
+        if self.repo.delete(id).await? {
+            Ok(())
+        } else {
+            Err(todo_not_found(id))
+        }
+    }
 }
 
 fn validate_input(mut input: TodoInput) -> Result<TodoInput, AppError> {

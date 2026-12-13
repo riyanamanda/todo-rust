@@ -1,5 +1,5 @@
 use axum::http::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::helpers::{TestApp, create_category};
@@ -243,4 +243,42 @@ async fn update_unknown_id_returns_404(db: PgPool) {
 
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(body["error"], "todo 999999 not found");
+}
+
+#[sqlx::test]
+async fn delete_returns_204_and_the_todo_is_gone(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    let id = create_todo(&app, "Learn Rust", category_id).await;
+
+    let (status, body) = app.delete(&format!("/api/v1/todos/{id}")).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(body, Value::Null);
+
+    let (status, _) = app.get(&format!("/api/v1/todos/{id}")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test]
+async fn delete_unknown_id_returns_404(db: PgPool) {
+    let app = TestApp::new(db);
+
+    let (status, body) = app.delete("/api/v1/todos/999999").await;
+
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["error"], "todo 999999 not found");
+}
+
+#[sqlx::test]
+async fn deleting_the_last_todo_frees_its_category(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    let id = create_todo(&app, "Learn Rust", category_id).await;
+    app.delete(&format!("/api/v1/todos/{id}")).await;
+
+    let (status, _) = app
+        .delete(&format!("/api/v1/categories/{category_id}"))
+        .await;
+
+    assert_eq!(status, StatusCode::NO_CONTENT);
 }
