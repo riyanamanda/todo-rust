@@ -1,0 +1,6 @@
+# Store every text file with LF in the repository, whatever the OS.
+* text=auto
+
+# Migrations are checksummed byte for byte: keep them LF on disk too,
+# so a Windows checkout hashes the same as Linux and the database.
+*.sql text eol=lf
