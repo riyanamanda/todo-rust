@@ -9,6 +9,9 @@ async fn main() -> Result<()> {
     let db = db::connect(&config).await?;
     tracing::info!(database = %config.db_name, "connected to database");
 
+    db::migrate(&db).await?;
+    tracing::info!("database migrations are up to date");
+
     let router = app::build(db.clone());
 
     let addr = config.app_addr();

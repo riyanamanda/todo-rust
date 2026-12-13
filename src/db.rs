@@ -27,6 +27,13 @@ pub async fn connect(config: &Config) -> Result<PgPool> {
         })
 }
 
+pub async fn migrate(db: &PgPool) -> Result<()> {
+    sqlx::migrate!()
+        .run(db)
+        .await
+        .context("failed to run database migrations")
+}
+
 pub fn is_unique_violation(err: &sqlx::Error) -> bool {
     err.as_database_error()
         .is_some_and(|db_err| db_err.is_unique_violation())
