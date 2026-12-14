@@ -4,11 +4,9 @@ pub mod db;
 pub mod logging;
 pub mod shutdown;
 
-mod category;
+mod domain;
 mod error;
-mod extract;
 mod health;
+mod http;
 mod pagination;
-mod response;
 mod state;
-mod todo;

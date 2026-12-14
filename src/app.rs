@@ -4,11 +4,13 @@ use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
 use tracing::Level;
 
 use crate::{
-    category::{self, repository::CategoryRepository, service::CategoryService},
+    domain::{
+        category::{self, repository::CategoryRepository, service::CategoryService},
+        todo::{self, repository::TodoRepository, service::TodoService},
+    },
     error::AppError,
     health,
     state::AppState,
-    todo::{self, repository::TodoRepository, service::TodoService},
 };
 
 pub fn build(db: PgPool) -> Router {

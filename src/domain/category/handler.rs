@@ -2,8 +2,10 @@ use axum::{Router, extract::State, http::StatusCode, routing::get};
 
 use crate::{
     error::AppError,
-    extract::{AppJson, AppPath},
-    response::Data,
+    http::{
+        extract::{AppJson, AppPath},
+        response::Data,
+    },
     state::AppState,
 };
 

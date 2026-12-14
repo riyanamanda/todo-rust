@@ -197,8 +197,10 @@ Settings come from environment variables, read from `.env` when that file exists
 
 ## Project layout
 
-Each domain has its own folder with three layers: the **handler** speaks HTTP,
-the **service** holds the rules and validation, the **repository** runs SQL.
+Each domain has its own folder under `src/domain/` with three layers: the
+**handler** speaks HTTP, the **service** holds the rules and validation, the
+**repository** runs SQL. `src/http/` holds helpers that only handlers use; the
+files directly in `src/` are shared by every layer.
 
 ```
 src/
@@ -207,15 +209,17 @@ src/
 ├── config.rs        environment variables
 ├── db.rs            connection pool, migrations, constraint error helpers
 ├── error.rs         AppError and its JSON error response
-├── extract.rs       JSON, path and query extractors that return JSON errors
 ├── pagination.rs    page and per_page parameters, paginated response
-├── response.rs      the {"data": ...} wrapper
 ├── health.rs        GET /health
 ├── logging.rs       tracing setup
 ├── shutdown.rs      Ctrl+C and SIGTERM handling
 ├── state.rs         state shared by all handlers
-├── category/        handler, service, repository, model
-└── todo/            handler, service, repository, model
+├── http/            helpers that only handlers use
+│   ├── extract.rs   JSON, path and query extractors that return JSON errors
+│   └── response.rs  the {"data": ...} wrapper
+└── domain/          one folder per domain
+    ├── category/    handler, service, repository, model
+    └── todo/        handler, service, repository, model
 migrations/          SQL migrations, embedded into the binary
 tests/api/           HTTP tests against a real database
 .sqlx/               cached query metadata for offline builds

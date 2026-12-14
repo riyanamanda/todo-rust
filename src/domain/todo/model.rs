@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use validator::Validate;
 
-use crate::category::model::Category;
+use crate::domain::category::model::Category;
 
 #[derive(Debug, Serialize)]
 pub struct Todo {

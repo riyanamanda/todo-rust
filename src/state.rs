@@ -1,6 +1,6 @@
 use sqlx::PgPool;
 
-use crate::{category::service::CategoryService, todo::service::TodoService};
+use crate::domain::{category::service::CategoryService, todo::service::TodoService};
 
 #[derive(Clone)]
 pub struct AppState {
