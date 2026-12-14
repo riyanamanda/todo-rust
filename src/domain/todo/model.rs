@@ -1,7 +1,6 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use validator::Validate;
-
-use crate::domain::category::model::Category;
 
 #[derive(Debug, Serialize)]
 pub struct Todo {
@@ -10,6 +9,8 @@ pub struct Todo {
     pub completed: bool,
     pub category_id: i64,
     pub category_name: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 #[derive(Serialize)]
@@ -17,7 +18,15 @@ pub struct TodoResponse {
     pub id: i64,
     pub title: String,
     pub completed: bool,
-    pub category: Category,
+    pub category: TodoCategory,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Serialize)]
+pub struct TodoCategory {
+    pub id: i64,
+    pub name: String,
 }
 
 #[derive(Debug, Deserialize, Validate)]
@@ -48,10 +57,12 @@ impl From<Todo> for TodoResponse {
             id: row.id,
             title: row.title,
             completed: row.completed,
-            category: Category {
+            category: TodoCategory {
                 id: row.category_id,
                 name: row.category_name,
             },
+            created_at: row.created_at,
+            updated_at: row.updated_at,
         }
     }
 }

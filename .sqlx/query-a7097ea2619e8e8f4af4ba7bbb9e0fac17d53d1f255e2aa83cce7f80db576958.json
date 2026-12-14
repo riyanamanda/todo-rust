@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                WITH inserted AS (\n                    INSERT INTO todos (title, category_id)\n                    VALUES ($1, $2)\n                    RETURNING id, title, completed, category_id\n                )\n                SELECT\n                    ins.id,\n                    ins.title,\n                    ins.completed,\n                    cat.id AS category_id,\n                    cat.name AS category_name\n                FROM inserted ins\n                JOIN categories cat\n                    ON cat.id = ins.category_id\n            ",
+  "query": "\n                WITH inserted AS (\n                    INSERT INTO todos (title, category_id)\n                    VALUES ($1, $2)\n                    RETURNING id, title, completed, category_id, created_at, updated_at\n                )\n                SELECT\n                    ins.id,\n                    ins.title,\n                    ins.completed,\n                    cat.id AS category_id,\n                    cat.name AS category_name,\n                    ins.created_at,\n                    ins.updated_at\n                FROM inserted ins\n                JOIN categories cat\n                    ON cat.id = ins.category_id\n            ",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,28 @@
             "name": "name"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "todos",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "todos",
+            "name": "updated_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -70,8 +92,10 @@
       false,
       false,
       false,
+      false,
+      false,
       false
     ]
   },
-  "hash": "696303eb90b86703c5aac60488d9a79edab6877c51da059990b7e7e124531d30"
+  "hash": "a7097ea2619e8e8f4af4ba7bbb9e0fac17d53d1f255e2aa83cce7f80db576958"
 }

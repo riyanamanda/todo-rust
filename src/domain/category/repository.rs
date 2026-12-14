@@ -16,7 +16,7 @@ impl CategoryRepository {
         sqlx::query_as!(
             Category,
             r#"
-                SELECT id, name
+                SELECT id, name, created_at, updated_at
                 FROM categories
                 ORDER BY id
             "#
@@ -29,7 +29,7 @@ impl CategoryRepository {
         sqlx::query_as!(
             Category,
             r#"
-                SELECT id, name
+                SELECT id, name, created_at, updated_at
                 FROM categories
                 WHERE id = $1
             "#,
@@ -45,7 +45,7 @@ impl CategoryRepository {
             r#"
                 INSERT INTO categories (name)
                 VALUES ($1)
-                RETURNING id, name
+                RETURNING id, name, created_at, updated_at
             "#,
             name
         )
@@ -58,9 +58,9 @@ impl CategoryRepository {
             Category,
             r#"
                 UPDATE categories
-                SET name = $1
+                SET name = $1, updated_at = NOW()
                 WHERE id = $2
-                RETURNING id, name
+                RETURNING id, name, created_at, updated_at
             "#,
             name,
             id

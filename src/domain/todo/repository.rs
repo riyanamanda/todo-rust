@@ -27,7 +27,9 @@ impl TodoRepository {
                     td.title,
                     td.completed,
                     cat.id AS category_id,
-                    cat.name AS category_name
+                    cat.name AS category_name,
+                    td.created_at,
+                    td.updated_at
                 FROM todos td
                 JOIN categories cat
                     ON cat.id = td.category_id
@@ -72,14 +74,16 @@ impl TodoRepository {
                 WITH inserted AS (
                     INSERT INTO todos (title, category_id)
                     VALUES ($1, $2)
-                    RETURNING id, title, completed, category_id
+                    RETURNING id, title, completed, category_id, created_at, updated_at
                 )
                 SELECT
                     ins.id,
                     ins.title,
                     ins.completed,
                     cat.id AS category_id,
-                    cat.name AS category_name
+                    cat.name AS category_name,
+                    ins.created_at,
+                    ins.updated_at
                 FROM inserted ins
                 JOIN categories cat
                     ON cat.id = ins.category_id
@@ -100,7 +104,9 @@ impl TodoRepository {
                     td.title,
                     td.completed,
                     cat.id AS category_id,
-                    cat.name AS category_name
+                    cat.name AS category_name,
+                    td.created_at,
+                    td.updated_at
                 FROM todos td
                 JOIN categories cat
                     ON cat.id = td.category_id
@@ -127,16 +133,19 @@ impl TodoRepository {
                     SET
                         title = COALESCE($2, title),
                         completed = COALESCE($3, completed),
-                        category_id = COALESCE($4, category_id)
+                        category_id = COALESCE($4, category_id),
+                        updated_at = NOW()
                     WHERE id = $1
-                    RETURNING id, title, completed, category_id
+                    RETURNING id, title, completed, category_id, created_at, updated_at
                 )
                 SELECT
                     upd.id,
                     upd.title,
                     upd.completed,
                     cat.id AS category_id,
-                    cat.name AS category_name
+                    cat.name AS category_name,
+                    upd.created_at,
+                    upd.updated_at
                 FROM updated upd
                 JOIN categories cat
                     ON cat.id = upd.category_id

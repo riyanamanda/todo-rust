@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                SELECT\n                    td.id,\n                    td.title,\n                    td.completed,\n                    cat.id AS category_id,\n                    cat.name AS category_name\n                FROM todos td\n                JOIN categories cat\n                    ON cat.id = td.category_id\n                WHERE td.id = $1\n            ",
+  "query": "\n                SELECT\n                    td.id,\n                    td.title,\n                    td.completed,\n                    cat.id AS category_id,\n                    cat.name AS category_name,\n                    td.created_at,\n                    td.updated_at\n                FROM todos td\n                JOIN categories cat\n                    ON cat.id = td.category_id\n                WHERE ($1::BIGINT IS NULL OR td.category_id = $1)\n                    AND ($2::BOOLEAN IS NULL OR td.completed = $2)\n                ORDER BY td.id\n                LIMIT $3\n                OFFSET $4\n            ",
   "describe": {
     "columns": [
       {
@@ -57,10 +57,35 @@
             "name": "name"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "todos",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "todos",
+            "name": "updated_at"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
+        "Int8",
+        "Bool",
+        "Int8",
         "Int8"
       ]
     },
@@ -69,8 +94,10 @@
       false,
       false,
       false,
+      false,
+      false,
       false
     ]
   },
-  "hash": "bfc38132659757091e551b297d5d8f6c4786de60fd1fa1e1ea9b43ebaae7f094"
+  "hash": "0ee8defaca66db3526a0e919c0f9e7ec438c4a72e263665019ddc916e10527e5"
 }

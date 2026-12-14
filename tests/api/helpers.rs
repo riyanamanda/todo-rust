@@ -3,6 +3,7 @@ use axum::{
     body::Body,
     http::{Method, Request, StatusCode},
 };
+use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -67,4 +68,32 @@ pub async fn create_category(app: &TestApp, name: &str) -> i64 {
     let (_, body) = app.post("/api/v1/categories", json!({"name": name})).await;
 
     body["data"]["id"].as_i64().unwrap()
+}
+
+// copy of a value without created_at and updated_at, which change on every run,
+// so the rest of a response can still be compared with json!
+pub fn without_timestamps(value: &Value) -> Value {
+    let mut value = value.clone();
+    remove_timestamps(&mut value);
+    value
+}
+
+fn remove_timestamps(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            map.remove("created_at");
+            map.remove("updated_at");
+        }
+        Value::Array(items) => {
+            for item in items {
+                remove_timestamps(item);
+            }
+        }
+        _ => {}
+    }
+}
+
+// read a timestamp field such as created_at as a real time value
+pub fn timestamp(value: &Value, field: &str) -> DateTime<Utc> {
+    value[field].as_str().unwrap().parse().unwrap()
 }

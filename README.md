@@ -53,36 +53,36 @@ curl -X POST localhost:8080/api/v1/categories \
 
 ## API
 
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/health` | `200` when the database is reachable, `503` when it is not |
-| `GET` | `/api/v1/categories` | List all categories |
-| `POST` | `/api/v1/categories` | Create a category |
-| `GET` | `/api/v1/categories/{id}` | Get a category |
-| `PATCH` | `/api/v1/categories/{id}` | Rename a category |
-| `DELETE` | `/api/v1/categories/{id}` | Delete a category that no todo uses |
-| `GET` | `/api/v1/todos` | List todos, filtered and paginated |
-| `POST` | `/api/v1/todos` | Create a todo |
-| `GET` | `/api/v1/todos/{id}` | Get a todo |
-| `PATCH` | `/api/v1/todos/{id}` | Update the fields sent, leave the others as they are |
-| `DELETE` | `/api/v1/todos/{id}` | Delete a todo |
+| Method   | Path                      | Description                                                |
+| -------- | ------------------------- | ---------------------------------------------------------- |
+| `GET`    | `/health`                 | `200` when the database is reachable, `503` when it is not |
+| `GET`    | `/api/v1/categories`      | List all categories                                        |
+| `POST`   | `/api/v1/categories`      | Create a category                                          |
+| `GET`    | `/api/v1/categories/{id}` | Get a category                                             |
+| `PATCH`  | `/api/v1/categories/{id}` | Rename a category                                          |
+| `DELETE` | `/api/v1/categories/{id}` | Delete a category that no todo uses                        |
+| `GET`    | `/api/v1/todos`           | List todos, filtered and paginated                         |
+| `POST`   | `/api/v1/todos`           | Create a todo                                              |
+| `GET`    | `/api/v1/todos/{id}`      | Get a todo                                                 |
+| `PATCH`  | `/api/v1/todos/{id}`      | Update the fields sent, leave the others as they are       |
+| `DELETE` | `/api/v1/todos/{id}`      | Delete a todo                                              |
 
 ### Request bodies
 
-| Body | Fields |
-|---|---|
-| Category | `name`: 1–50 characters after trimming, unique |
-| New todo | `title`: 1–200 characters after trimming; `category_id`: an existing category |
-| Todo update | Any of `title`, `completed`, `category_id`; any other field is rejected |
+| Body        | Fields                                                                        |
+| ----------- | ----------------------------------------------------------------------------- |
+| Category    | `name`: 1–50 characters after trimming, unique                                |
+| New todo    | `title`: 1–200 characters after trimming; `category_id`: an existing category |
+| Todo update | Any of `title`, `completed`, `category_id`; any other field is rejected       |
 
 ### Query parameters for `GET /api/v1/todos`
 
-| Parameter | Values | Default |
-|---|---|---|
-| `category_id` | a category id | all categories |
-| `completed` | `true` or `false` | both |
-| `page` | 1 or more | `1` |
-| `per_page` | 1 to 100 | `20` |
+| Parameter     | Values            | Default        |
+| ------------- | ----------------- | -------------- |
+| `category_id` | a category id     | all categories |
+| `completed`   | `true` or `false` | both           |
+| `page`        | 1 or more         | `1`            |
+| `per_page`    | 1 to 100          | `20`           |
 
 Todos are ordered by id. Example: `/api/v1/todos?category_id=1&completed=false&page=2&per_page=10`.
 
@@ -96,7 +96,9 @@ A single resource is wrapped in `data`:
     "id": 1,
     "title": "Learn Rust",
     "completed": false,
-    "category": { "id": 1, "name": "Work" }
+    "category": { "id": 1, "name": "Work" },
+    "created_at": "2026-12-14T09:30:00.123456Z",
+    "updated_at": "2026-12-14T09:30:00.123456Z"
   }
 }
 ```
@@ -119,15 +121,15 @@ Every error has the same shape:
 { "error": "todo 99 not found" }
 ```
 
-| Status | When |
-|---|---|
-| `400` | Validation failed, unknown `category_id` on a todo, malformed JSON, invalid id or query parameter |
-| `404` | The resource or route does not exist |
-| `405` | The route exists but not with this method |
-| `409` | Duplicate category name, or deleting a category that todos still use |
-| `415` | The body is not sent as `Content-Type: application/json` |
-| `422` | The JSON is valid but does not fit: a missing field, a wrong type, an unknown field on update |
-| `500` | Unexpected database error (details go to the server log, not the response) |
+| Status | When                                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------- |
+| `400`  | Validation failed, unknown `category_id` on a todo, malformed JSON, invalid id or query parameter |
+| `404`  | The resource or route does not exist                                                              |
+| `405`  | The route exists but not with this method                                                         |
+| `409`  | Duplicate category name, or deleting a category that todos still use                              |
+| `415`  | The body is not sent as `Content-Type: application/json`                                          |
+| `422`  | The JSON is valid but does not fit: a missing field, a wrong type, an unknown field on update     |
+| `500`  | Unexpected database error (details go to the server log, not the response)                        |
 
 ## Local development
 
@@ -153,37 +155,37 @@ migration itself on startup.
 
 Run `make` to print this list.
 
-| Command | What it does |
-|---|---|
-| `make run` | Start the server |
-| `make test` | Run all tests; each API test gets its own temporary database |
-| `make fmt` | Format the code |
-| `make lint` | Check formatting and clippy warnings |
-| `make migrate` | Apply new migrations with sqlx-cli |
-| `make prepare` | Refresh `.sqlx/` after changing a query |
-| `make prepare-check` | Fail if `.sqlx/` is out of date |
-| `make offline-check` | Compile without a database, as the Docker build does |
-| `make ci` | `lint`, `test` and `prepare-check`, to run before pushing |
-| `make docker-build` | Build the Docker image |
-| `make docker-run` | Run the image in the foreground |
-| `make docker-stop` | Stop it with SIGTERM |
+| Command              | What it does                                                 |
+| -------------------- | ------------------------------------------------------------ |
+| `make run`           | Start the server                                             |
+| `make test`          | Run all tests; each API test gets its own temporary database |
+| `make fmt`           | Format the code                                              |
+| `make lint`          | Check formatting and clippy warnings                         |
+| `make migrate`       | Apply new migrations with sqlx-cli                           |
+| `make prepare`       | Refresh `.sqlx/` after changing a query                      |
+| `make prepare-check` | Fail if `.sqlx/` is out of date                              |
+| `make offline-check` | Compile without a database, as the Docker build does         |
+| `make ci`            | `lint`, `test` and `prepare-check`, to run before pushing    |
+| `make docker-build`  | Build the Docker image                                       |
+| `make docker-run`    | Run the image in the foreground                              |
+| `make docker-stop`   | Stop it with SIGTERM                                         |
 
 ### Configuration
 
 Settings come from environment variables, read from `.env` when that file exists.
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `APP_HOST` | yes | `0.0.0.0` in Docker | Address to listen on |
-| `APP_PORT` | yes | `8080` in Docker | Port to listen on |
-| `APP_LOG` | no | `info` | Log filter, e.g. `debug` or `todo_app=debug,tower_http=info` |
-| `DB_HOST` | yes | | PostgreSQL host |
-| `DB_PORT` | yes | | PostgreSQL port |
-| `DB_USERNAME` | yes | | PostgreSQL user |
-| `DB_PASSWORD` | yes | | PostgreSQL password |
-| `DB_NAME` | yes | | Database name |
-| `DB_MAX_CONNS` | no | `10` | Size of the connection pool |
-| `DATABASE_URL` | for tools | | Used by sqlx-cli, the query macros and the tests, never by the running app |
+| Variable       | Required  | Default             | Description                                                                |
+| -------------- | --------- | ------------------- | -------------------------------------------------------------------------- |
+| `APP_HOST`     | yes       | `0.0.0.0` in Docker | Address to listen on                                                       |
+| `APP_PORT`     | yes       | `8080` in Docker    | Port to listen on                                                          |
+| `APP_LOG`      | no        | `info`              | Log filter, e.g. `debug` or `todo_app=debug,tower_http=info`               |
+| `DB_HOST`      | yes       |                     | PostgreSQL host                                                            |
+| `DB_PORT`      | yes       |                     | PostgreSQL port                                                            |
+| `DB_USERNAME`  | yes       |                     | PostgreSQL user                                                            |
+| `DB_PASSWORD`  | yes       |                     | PostgreSQL password                                                        |
+| `DB_NAME`      | yes       |                     | Database name                                                              |
+| `DB_MAX_CONNS` | no        | `10`                | Size of the connection pool                                                |
+| `DATABASE_URL` | for tools |                     | Used by sqlx-cli, the query macros and the tests, never by the running app |
 
 ### Working rules
 

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                WITH updated AS (\n                    UPDATE todos\n                    SET\n                        title = COALESCE($2, title),\n                        completed = COALESCE($3, completed),\n                        category_id = COALESCE($4, category_id)\n                    WHERE id = $1\n                    RETURNING id, title, completed, category_id\n                )\n                SELECT\n                    upd.id,\n                    upd.title,\n                    upd.completed,\n                    cat.id AS category_id,\n                    cat.name AS category_name\n                FROM updated upd\n                JOIN categories cat\n                    ON cat.id = upd.category_id\n            ",
+  "query": "\n                SELECT\n                    td.id,\n                    td.title,\n                    td.completed,\n                    cat.id AS category_id,\n                    cat.name AS category_name,\n                    td.created_at,\n                    td.updated_at\n                FROM todos td\n                JOIN categories cat\n                    ON cat.id = td.category_id\n                WHERE td.id = $1\n            ",
   "describe": {
     "columns": [
       {
@@ -57,13 +57,32 @@
             "name": "name"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "todos",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "todos",
+            "name": "updated_at"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Int8",
-        "Text",
-        "Bool",
         "Int8"
       ]
     },
@@ -72,8 +91,10 @@
       false,
       false,
       false,
+      false,
+      false,
       false
     ]
   },
-  "hash": "0e36424d7d10d9cf45407d7c8192391bcc2d0db9f4a2149593dfdc93a0e40d6c"
+  "hash": "3cce48e5250e60458fa01ec9ad9e503673d4b477aae551db6848b0f2daa27a91"
 }

@@ -2,7 +2,7 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::helpers::{TestApp, create_category};
+use crate::helpers::{TestApp, create_category, timestamp, without_timestamps};
 
 // create a todo through the API and return its id
 async fn create_todo(app: &TestApp, title: &str, category_id: i64) -> i64 {
@@ -30,7 +30,7 @@ async fn create_returns_201_with_the_category_nested(db: PgPool) {
 
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(
-        body["data"],
+        without_timestamps(&body["data"]),
         json!({
             "id": 1,
             "title": "Learn Rust",
@@ -94,7 +94,7 @@ async fn list_returns_all_todos_ordered_by_id(db: PgPool) {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body["data"],
+        without_timestamps(&body["data"]),
         json!([
             {
                 "id": learn,
@@ -161,7 +161,7 @@ async fn update_changes_only_the_fields_sent(db: PgPool) {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body["data"],
+        without_timestamps(&body["data"]),
         json!({
             "id": id,
             "title": "Learn Rust",
@@ -300,7 +300,7 @@ async fn list_filters_by_category(db: PgPool) {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body["data"],
+        without_timestamps(&body["data"]),
         json!([{
             "id": learn,
             "title": "Learn Rust",
@@ -450,4 +450,31 @@ async fn list_rejects_invalid_pagination_with_400(db: PgPool) {
     let (status, body) = app.get("/api/v1/todos?per_page=101").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], "per_page: must be between 1 and 100");
+}
+
+#[sqlx::test]
+async fn update_moves_updated_at_but_keeps_created_at(db: PgPool) {
+    let app = TestApp::new(db);
+    let category_id = create_category(&app, "Education").await;
+    let (_, created) = app
+        .post(
+            "/api/v1/todos",
+            json!({"title": "Learn Rust", "category_id": category_id}),
+        )
+        .await;
+    let id = created["data"]["id"].as_i64().unwrap();
+
+    let (status, updated) = app
+        .patch(&format!("/api/v1/todos/{id}"), json!({"completed": true}))
+        .await;
+
+    let before = &created["data"];
+    let after = &updated["data"];
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        timestamp(after, "created_at"),
+        timestamp(before, "created_at")
+    );
+    assert!(timestamp(after, "updated_at") > timestamp(before, "updated_at"));
 }

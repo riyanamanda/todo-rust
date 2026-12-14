@@ -2,7 +2,7 @@ use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::helpers::{TestApp, create_category};
+use crate::helpers::{TestApp, create_category, timestamp, without_timestamps};
 
 #[sqlx::test]
 async fn create_returns_201_and_the_new_category(db: PgPool) {
@@ -50,7 +50,7 @@ async fn list_returns_all_categories_ordered_by_id(db: PgPool) {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body["data"],
+        without_timestamps(&body["data"]),
         json!([
             {"id": 1, "name": "Education"},
             {"id": 2, "name": "Work"}
@@ -117,4 +117,30 @@ async fn delete_rejects_a_category_still_used_by_todos_with_409(db: PgPool) {
         body["error"],
         format!("category {id} is still used by todos")
     )
+}
+
+#[sqlx::test]
+async fn update_moves_updated_at_but_keeps_created_at(db: PgPool) {
+    let app = TestApp::new(db);
+    let (_, created) = app
+        .post("/api/v1/categories", json!({"name": "Education"}))
+        .await;
+    let id = created["data"]["id"].as_i64().unwrap();
+
+    let (status, updated) = app
+        .patch(
+            &format!("/api/v1/categories/{id}"),
+            json!({"name": "Learning"}),
+        )
+        .await;
+
+    let before = &created["data"];
+    let after = &updated["data"];
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        timestamp(after, "created_at"),
+        timestamp(before, "created_at")
+    );
+    assert!(timestamp(after, "updated_at") > timestamp(before, "updated_at"));
 }
