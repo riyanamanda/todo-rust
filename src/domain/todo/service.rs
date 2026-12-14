@@ -26,20 +26,15 @@ impl TodoService {
     ) -> Result<Page<TodoResponse>, AppError> {
         pagination.validate()?;
 
-        let rows = self
-            .repo
-            .find_all(
+        let (rows, total) = tokio::try_join!(
+            self.repo.find_all(
                 filter.category_id,
                 filter.completed,
                 pagination.per_page,
                 pagination.offset(),
-            )
-            .await?;
-
-        let total = self
-            .repo
-            .count(filter.category_id, filter.completed)
-            .await?;
+            ),
+            self.repo.count(filter.category_id, filter.completed)
+        )?;
         let todos: Vec<TodoResponse> = rows.into_iter().map(TodoResponse::from).collect();
 
         Ok(Page::new(todos, &pagination, total))
