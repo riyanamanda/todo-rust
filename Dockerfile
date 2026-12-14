@@ -11,7 +11,6 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked \
     && cp target/release/todo-app /app/todo-app
 
-    
 FROM gcr.io/distroless/cc-debian13:nonroot
 
 COPY --from=builder /app/todo-app /usr/local/bin/todo-app

@@ -7,7 +7,7 @@
 
 help:
 	@echo make run - start the server
-	@echo make test - run all tests, needs postgres_db
+	@echo make test - run all tests, needs PostgreSQL
 	@echo make fmt - format the code
 	@echo make lint - check formatting and clippy warnings
 	@echo make migrate - apply new migrations to the database
@@ -16,7 +16,7 @@ help:
 	@echo make offline-check - compile without a database, like Docker will
 	@echo make ci - lint, test and prepare-check before pushing
 	@echo make docker-build - build the Docker image
-	@echo make docker-run - run the image in the foreground, needs postgres_db
+	@echo make docker-run - run the image in the foreground, needs PostgreSQL
 	@echo make docker-stop - stop it with SIGTERM, from a second terminal
 
 run:
@@ -51,7 +51,7 @@ ci: lint test prepare-check
 NAME := todo-app
 
 # host.docker.internal is this machine, seen from inside a container (Docker Desktop).
-# The container reaches postgres_db through the port 5432 it publishes here.
+# The container reaches PostgreSQL through the port 5432 it publishes here.
 DOCKER_ENV := -e DB_HOST=host.docker.internal -e DB_PORT=5432 \
     -e DB_USERNAME=postgres -e DB_PASSWORD=postgres -e DB_NAME=todo_db
 

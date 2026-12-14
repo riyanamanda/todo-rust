@@ -21,5 +21,5 @@ pub async fn signal() {
         _ = terminate => {}
     }
 
-    tracing::info!("shutdown signal received, finishing in-flight request");
+    tracing::info!("shutdown signal received, finishing in-flight requests");
 }

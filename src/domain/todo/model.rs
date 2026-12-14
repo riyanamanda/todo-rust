@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use validator::Validate;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct Todo {
     pub id: i64,
     pub title: String,
@@ -13,7 +13,7 @@ pub struct Todo {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct TodoResponse {
     pub id: i64,
     pub title: String,
@@ -23,7 +23,7 @@ pub struct TodoResponse {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct TodoCategory {
     pub id: i64,
     pub name: String,

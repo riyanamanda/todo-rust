@@ -22,7 +22,7 @@ impl Config {
             app_host: required("APP_HOST")?,
             app_port: required("APP_PORT")?
                 .parse()
-                .context("APP_PORT must be number")?,
+                .context("APP_PORT must be a number")?,
             db_host: required("DB_HOST")?,
             db_port: required("DB_PORT")?
                 .parse()
@@ -42,7 +42,7 @@ impl Config {
     }
 }
 
-// function to load .env file
+// load .env when it exists: a missing file is fine, a broken one is not
 fn load_dotenv() -> Result<()> {
     match dotenvy::dotenv() {
         Ok(_) => Ok(()),
@@ -51,12 +51,12 @@ fn load_dotenv() -> Result<()> {
     }
 }
 
-// function for validate key
+// read a variable that must be set
 fn required(key: &str) -> Result<String> {
     env::var(key).with_context(|| format!("environment variable `{key}` is not set yet"))
 }
 
-// function optional for validate key
+// read a variable that may be missing, falling back to a default
 fn optional(key: &str, default: &str) -> String {
     env::var(key).unwrap_or_else(|_| default.to_string())
 }

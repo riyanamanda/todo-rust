@@ -213,6 +213,7 @@ error codes.
 ```
 src/
 ├── main.rs          startup: config, logging, database, migrations, server
+├── lib.rs           module list, shared by main.rs and the API tests
 ├── app.rs           router, request logging, 404 and 405 fallbacks
 ├── config.rs        environment variables
 ├── db.rs            connection pool, migrations, constraint error helpers
@@ -226,9 +227,10 @@ src/
 │   ├── extract.rs   JSON, path and query extractors that return JSON errors
 │   └── response.rs  the {"data": ...} wrapper
 └── domain/          one folder per domain
-    ├── category/    handler, service, repository, model
-    └── todo/        handler, service, repository, model
+    ├── category/    handler, service (+ service/tests.rs), repository, model
+    └── todo/        handler, service (+ service/tests.rs), repository, model
 migrations/          SQL migrations, embedded into the binary
+build.rs             rebuilds the app when a migration changes
 tests/api/           HTTP tests against a real database
 .sqlx/               cached query metadata for offline builds
 api.http             example requests

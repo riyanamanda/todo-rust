@@ -25,7 +25,7 @@ async fn main() -> Result<()> {
         .await?;
 
     db.close().await;
-    tracing::info!("server shutdown properly");
+    tracing::info!("server shut down properly");
 
     Ok(())
 }
