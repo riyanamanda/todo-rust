@@ -1,18 +1,40 @@
 use sqlx::PgPool;
 
+use crate::db::{is_foreign_key_violation, is_unique_violation};
+
 use super::model::Category;
 
+#[derive(Debug)]
+pub enum CategoryRepoError {
+    // another category already uses this name
+    NameTaken(String),
+    // todos still use the category with this id
+    InUse(i64),
+    // anything else from the database, e.g. a lost connection
+    Database(sqlx::Error),
+}
+
+pub trait CategoryRepository {
+    async fn find_all(&self) -> Result<Vec<Category>, CategoryRepoError>;
+    async fn find_by_id(&self, id: i64) -> Result<Option<Category>, CategoryRepoError>;
+    async fn create(&self, name: &str) -> Result<Category, CategoryRepoError>;
+    async fn update(&self, id: i64, name: &str) -> Result<Option<Category>, CategoryRepoError>;
+    async fn delete(&self, id: i64) -> Result<bool, CategoryRepoError>;
+}
+
 #[derive(Clone)]
-pub struct CategoryRepository {
+pub struct PgCategoryRepository {
     db: PgPool,
 }
 
-impl CategoryRepository {
+impl PgCategoryRepository {
     pub fn new(db: PgPool) -> Self {
         Self { db }
     }
+}
 
-    pub async fn find_all(&self) -> Result<Vec<Category>, sqlx::Error> {
+impl CategoryRepository for PgCategoryRepository {
+    async fn find_all(&self) -> Result<Vec<Category>, CategoryRepoError> {
         sqlx::query_as!(
             Category,
             r#"
@@ -23,9 +45,10 @@ impl CategoryRepository {
         )
         .fetch_all(&self.db)
         .await
+        .map_err(CategoryRepoError::Database)
     }
 
-    pub async fn find_by_id(&self, id: i64) -> Result<Option<Category>, sqlx::Error> {
+    async fn find_by_id(&self, id: i64) -> Result<Option<Category>, CategoryRepoError> {
         sqlx::query_as!(
             Category,
             r#"
@@ -37,9 +60,10 @@ impl CategoryRepository {
         )
         .fetch_optional(&self.db)
         .await
+        .map_err(CategoryRepoError::Database)
     }
 
-    pub async fn create(&self, name: &str) -> Result<Category, sqlx::Error> {
+    async fn create(&self, name: &str) -> Result<Category, CategoryRepoError> {
         sqlx::query_as!(
             Category,
             r#"
@@ -51,9 +75,10 @@ impl CategoryRepository {
         )
         .fetch_one(&self.db)
         .await
+        .map_err(|err| name_taken_or_database(err, name))
     }
 
-    pub async fn update(&self, id: i64, name: &str) -> Result<Option<Category>, sqlx::Error> {
+    async fn update(&self, id: i64, name: &str) -> Result<Option<Category>, CategoryRepoError> {
         sqlx::query_as!(
             Category,
             r#"
@@ -67,9 +92,10 @@ impl CategoryRepository {
         )
         .fetch_optional(&self.db)
         .await
+        .map_err(|err| name_taken_or_database(err, name))
     }
 
-    pub async fn delete(&self, id: i64) -> Result<bool, sqlx::Error> {
+    async fn delete(&self, id: i64) -> Result<bool, CategoryRepoError> {
         let result = sqlx::query!(
             r#"
                 DELETE FROM categories
@@ -78,8 +104,24 @@ impl CategoryRepository {
             id
         )
         .execute(&self.db)
-        .await?;
+        .await
+        .map_err(|err| {
+            if is_foreign_key_violation(&err) {
+                CategoryRepoError::InUse(id)
+            } else {
+                CategoryRepoError::Database(err)
+            }
+        })?;
 
         Ok(result.rows_affected() > 0)
+    }
+}
+
+// the name is the only unique column in categories
+fn name_taken_or_database(err: sqlx::Error, name: &str) -> CategoryRepoError {
+    if is_unique_violation(&err) {
+        CategoryRepoError::NameTaken(name.to_string())
+    } else {
+        CategoryRepoError::Database(err)
     }
 }

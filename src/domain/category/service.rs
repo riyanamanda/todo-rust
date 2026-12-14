@@ -1,20 +1,17 @@
 use validator::Validate;
 
-use crate::{
-    db::{is_foreign_key_violation, is_unique_violation},
-    error::AppError,
-};
+use crate::error::AppError;
 
 use super::model::{Category, CategoryInput};
-use super::repository::CategoryRepository;
+use super::repository::{CategoryRepoError, CategoryRepository};
 
 #[derive(Clone)]
-pub struct CategoryService {
-    repo: CategoryRepository,
+pub struct CategoryService<R> {
+    repo: R,
 }
 
-impl CategoryService {
-    pub fn new(repo: CategoryRepository) -> Self {
+impl<R: CategoryRepository> CategoryService<R> {
+    pub fn new(repo: R) -> Self {
         Self { repo }
     }
 
@@ -32,31 +29,34 @@ impl CategoryService {
 
     pub async fn create(&self, input: CategoryInput) -> Result<Category, AppError> {
         let input = validate_input(input)?;
-
-        match self.repo.create(&input.name).await {
-            Ok(category) => Ok(category),
-            Err(err) if is_unique_violation(&err) => Err(name_taken(&input.name)),
-            Err(err) => Err(err.into()),
-        }
+        let category = self.repo.create(&input.name).await?;
+        Ok(category)
     }
 
     pub async fn update(&self, id: i64, input: CategoryInput) -> Result<Category, AppError> {
         let input = validate_input(input)?;
 
-        match self.repo.update(id, &input.name).await {
-            Ok(Some(category)) => Ok(category),
-            Ok(None) => Err(category_not_found(id)),
-            Err(err) if is_unique_violation(&err) => Err(name_taken(&input.name)),
-            Err(err) => Err(err.into()),
+        match self.repo.update(id, &input.name).await? {
+            Some(category) => Ok(category),
+            None => Err(category_not_found(id)),
         }
     }
 
     pub async fn delete(&self, id: i64) -> Result<(), AppError> {
-        match self.repo.delete(id).await {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(category_not_found(id)),
-            Err(err) if is_foreign_key_violation(&err) => Err(category_in_use(id)),
-            Err(err) => Err(err.into()),
+        if self.repo.delete(id).await? {
+            Ok(())
+        } else {
+            Err(category_not_found(id))
+        }
+    }
+}
+
+impl From<CategoryRepoError> for AppError {
+    fn from(err: CategoryRepoError) -> Self {
+        match err {
+            CategoryRepoError::NameTaken(name) => name_taken(&name),
+            CategoryRepoError::InUse(id) => category_in_use(id),
+            CategoryRepoError::Database(err) => err.into(),
         }
     }
 }

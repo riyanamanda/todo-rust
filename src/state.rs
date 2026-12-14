@@ -1,10 +1,13 @@
 use sqlx::PgPool;
 
-use crate::domain::{category::service::CategoryService, todo::service::TodoService};
+use crate::domain::{
+    category::{repository::PgCategoryRepository, service::CategoryService},
+    todo::service::TodoService,
+};
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: PgPool,
-    pub categories: CategoryService,
+    pub categories: CategoryService<PgCategoryRepository>,
     pub todos: TodoService,
 }
