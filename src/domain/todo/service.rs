@@ -1,21 +1,20 @@
 use validator::Validate;
 
 use crate::{
-    db::is_foreign_key_violation,
     error::AppError,
     pagination::{Page, Pagination},
 };
 
 use super::model::{TodoFilter, TodoInput, TodoPatch, TodoResponse};
-use super::repository::TodoRepository;
+use super::repository::{TodoRepoError, TodoRepository};
 
 #[derive(Clone)]
-pub struct TodoService {
-    repo: TodoRepository,
+pub struct TodoService<R> {
+    repo: R,
 }
 
-impl TodoService {
-    pub fn new(repo: TodoRepository) -> Self {
+impl<R: TodoRepository> TodoService<R> {
+    pub fn new(repo: R) -> Self {
         Self { repo }
     }
 
@@ -49,18 +48,14 @@ impl TodoService {
 
     pub async fn create(&self, input: TodoInput) -> Result<TodoResponse, AppError> {
         let input = validate_input(input)?;
-
-        match self.repo.create(&input.title, input.category_id).await {
-            Ok(todo) => Ok(todo.into()),
-            Err(err) if is_foreign_key_violation(&err) => Err(unknown_category(input.category_id)),
-            Err(err) => Err(err.into()),
-        }
+        let todo = self.repo.create(&input.title, input.category_id).await?;
+        Ok(todo.into())
     }
 
     pub async fn update(&self, id: i64, input: TodoPatch) -> Result<TodoResponse, AppError> {
         let input = validate_patch(input)?;
 
-        let result = self
+        let todo = self
             .repo
             .update(
                 id,
@@ -68,18 +63,11 @@ impl TodoService {
                 input.completed,
                 input.category_id,
             )
-            .await;
+            .await?;
 
-        match result {
-            Ok(Some(todo)) => Ok(todo.into()),
-            Ok(None) => Err(todo_not_found(id)),
-            Err(err) => match input.category_id {
-                // only a new category_id can break the foreign key
-                Some(category_id) if is_foreign_key_violation(&err) => {
-                    Err(unknown_category(category_id))
-                }
-                _ => Err(err.into()),
-            },
+        match todo {
+            Some(todo) => Ok(todo.into()),
+            None => Err(todo_not_found(id)),
         }
     }
 
@@ -88,6 +76,15 @@ impl TodoService {
             Ok(())
         } else {
             Err(todo_not_found(id))
+        }
+    }
+}
+
+impl From<TodoRepoError> for AppError {
+    fn from(err: TodoRepoError) -> Self {
+        match err {
+            TodoRepoError::UnknownCategory(category_id) => unknown_category(category_id),
+            TodoRepoError::Database(err) => err.into(),
         }
     }
 }

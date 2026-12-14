@@ -6,7 +6,7 @@ use tracing::Level;
 use crate::{
     domain::{
         category::{self, repository::PgCategoryRepository, service::CategoryService},
-        todo::{self, repository::TodoRepository, service::TodoService},
+        todo::{self, repository::PgTodoRepository, service::TodoService},
     },
     error::AppError,
     health,
@@ -16,7 +16,7 @@ use crate::{
 pub fn build(db: PgPool) -> Router {
     let category_repo = PgCategoryRepository::new(db.clone());
     let category_service = CategoryService::new(category_repo);
-    let todo_repo = TodoRepository::new(db.clone());
+    let todo_repo = PgTodoRepository::new(db.clone());
     let todo_service = TodoService::new(todo_repo);
 
     let state = AppState {
