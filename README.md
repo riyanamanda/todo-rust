@@ -204,6 +204,12 @@ Each domain has its own folder under `src/domain/` with three layers: the
 **repository** runs SQL. `src/http/` holds helpers that only handlers use; the
 files directly in `src/` are shared by every layer.
 
+Each service reaches its repository through a trait, so the unit tests in
+`service/tests.rs` swap Postgres for an in-memory fake and run without a
+database. The repository also turns database errors into its own error enum
+(for example `CategoryRepoError::NameTaken`), so services never see Postgres
+error codes.
+
 ```
 src/
 ├── main.rs          startup: config, logging, database, migrations, server
