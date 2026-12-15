@@ -162,11 +162,13 @@ Run `make` to print this list.
 | `make test`          | Run all tests; each API test gets its own temporary database |
 | `make fmt`           | Format the code                                              |
 | `make lint`          | Check formatting and clippy warnings                         |
+| `make doc`           | Build the docs and open them in a browser                    |
+| `make doc-check`     | Fail if the docs have a broken link or other warning         |
 | `make migrate`       | Apply new migrations with sqlx-cli                           |
 | `make prepare`       | Refresh `.sqlx/` after changing a query                      |
 | `make prepare-check` | Fail if `.sqlx/` is out of date                              |
 | `make offline-check` | Compile without a database, as the Docker build does         |
-| `make ci`            | `lint`, `test` and `prepare-check`, to run before pushing    |
+| `make ci`            | `lint`, `doc-check`, `test`, `prepare-check` before pushing  |
 | `make docker-build`  | Build the Docker image                                       |
 | `make docker-run`    | Run the image in the foreground                              |
 | `make docker-stop`   | Stop it with SIGTERM                                         |
