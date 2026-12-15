@@ -1,3 +1,8 @@
+//! Starts the todo-app server.
+//!
+//! Loads the config, connects to Postgres, runs migrations, then serves HTTP
+//! until Ctrl+C or `SIGTERM`, letting requests in flight finish first.
+
 use anyhow::{Context, Result};
 use todo_app::{app, config::Config, db, logging, shutdown};
 

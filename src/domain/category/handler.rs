@@ -1,3 +1,5 @@
+//! HTTP routes for categories.
+
 use axum::{Router, extract::State, http::StatusCode, routing::get};
 
 use crate::{
@@ -11,6 +13,7 @@ use crate::{
 
 use super::model::{Category, CategoryInput};
 
+/// Routes under `/v1/categories`; [`app::build`](crate::app::build) mounts them under `/api`.
 pub fn routes() -> Router<AppState> {
     let v1 = Router::new()
         .route("/categories", get(list).post(create))
@@ -22,11 +25,13 @@ pub fn routes() -> Router<AppState> {
     Router::new().nest("/v1", v1)
 }
 
+/// `GET /api/v1/categories`: lists every category.
 async fn list(State(state): State<AppState>) -> Result<AppJson<Data<Vec<Category>>>, AppError> {
     let categories = state.categories.list().await?;
     Ok(AppJson(Data { data: categories }))
 }
 
+/// `GET /api/v1/categories/{id}`: returns one category.
 async fn get_by_id(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,
@@ -35,6 +40,7 @@ async fn get_by_id(
     Ok(AppJson(Data { data: category }))
 }
 
+/// `POST /api/v1/categories`: creates a category and answers 201.
 async fn create(
     State(state): State<AppState>,
     AppJson(input): AppJson<CategoryInput>,
@@ -43,6 +49,7 @@ async fn create(
     Ok((StatusCode::CREATED, AppJson(Data { data: category })))
 }
 
+/// `PATCH /api/v1/categories/{id}`: renames a category.
 async fn update(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,
@@ -52,6 +59,7 @@ async fn update(
     Ok(AppJson(Data { data: category }))
 }
 
+/// `DELETE /api/v1/categories/{id}`: deletes a category and answers 204.
 async fn delete(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,

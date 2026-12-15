@@ -1,3 +1,5 @@
+//! HTTP routes for todos.
+
 use axum::{Router, extract::State, http::StatusCode, routing::get};
 
 use crate::{
@@ -12,6 +14,7 @@ use crate::{
 
 use super::model::{TodoFilter, TodoInput, TodoPatch, TodoResponse};
 
+/// Routes under `/v1/todos`; [`app::build`](crate::app::build) mounts them under `/api`.
 pub fn routes() -> Router<AppState> {
     let v1 = Router::new()
         .route("/todos", get(list).post(create))
@@ -20,6 +23,10 @@ pub fn routes() -> Router<AppState> {
     Router::new().nest("/v1", v1)
 }
 
+/// `GET /api/v1/todos`: lists todos one page at a time.
+///
+/// The query string can hold both [`TodoFilter`] and [`Pagination`]
+/// parameters, e.g. `?completed=false&page=2`.
 async fn list(
     State(state): State<AppState>,
     AppQuery(filter): AppQuery<TodoFilter>,
@@ -29,6 +36,7 @@ async fn list(
     Ok(AppJson(todos))
 }
 
+/// `POST /api/v1/todos`: creates a todo and answers 201.
 async fn create(
     State(state): State<AppState>,
     AppJson(input): AppJson<TodoInput>,
@@ -37,6 +45,7 @@ async fn create(
     Ok((StatusCode::CREATED, AppJson(Data { data: todo })))
 }
 
+/// `GET /api/v1/todos/{id}`: returns one todo.
 async fn get_by_id(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,
@@ -45,6 +54,7 @@ async fn get_by_id(
     Ok(AppJson(Data { data: todo }))
 }
 
+/// `PATCH /api/v1/todos/{id}`: changes only the fields present in the body.
 async fn update(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,
@@ -54,6 +64,7 @@ async fn update(
     Ok(AppJson(Data { data: todo }))
 }
 
+/// `DELETE /api/v1/todos/{id}`: deletes a todo and answers 204.
 async fn delete(
     State(state): State<AppState>,
     AppPath(id): AppPath<i64>,

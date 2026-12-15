@@ -1,3 +1,5 @@
+//! Rules for todos: input cleanup, validation, paging and error messages.
+
 use validator::Validate;
 
 use crate::{
@@ -8,16 +10,29 @@ use crate::{
 use super::model::{TodoFilter, TodoInput, TodoPatch, TodoResponse};
 use super::repository::{TodoRepoError, TodoRepository};
 
+/// Todo use cases, on top of a [`TodoRepository`].
+///
+/// Generic over the repository, so tests can pass an in-memory fake
+/// instead of Postgres.
 #[derive(Clone)]
 pub struct TodoService<R> {
     repo: R,
 }
 
 impl<R: TodoRepository> TodoService<R> {
+    /// Creates a service that keeps its todos in `repo`.
     pub fn new(repo: R) -> Self {
         Self { repo }
     }
 
+    /// Returns one page of the todos that match `filter`.
+    ///
+    /// The page and the total count are queried at the same time.
+    ///
+    /// # Errors
+    ///
+    /// - [`AppError::Validation`] when `page` or `per_page` is out of range.
+    /// - [`AppError::Database`] when a query fails.
     pub async fn list(
         &self,
         filter: TodoFilter,
@@ -39,6 +54,12 @@ impl<R: TodoRepository> TodoService<R> {
         Ok(Page::new(todos, &pagination, total))
     }
 
+    /// Returns the todo with this `id`.
+    ///
+    /// # Errors
+    ///
+    /// - [`AppError::NotFound`] when no todo has this `id`.
+    /// - [`AppError::Database`] when the query fails.
     pub async fn get(&self, id: i64) -> Result<TodoResponse, AppError> {
         match self.repo.find_by_id(id).await? {
             Some(todo) => Ok(todo.into()),
@@ -46,12 +67,27 @@ impl<R: TodoRepository> TodoService<R> {
         }
     }
 
+    /// Creates a todo after trimming and checking its title.
+    ///
+    /// # Errors
+    ///
+    /// - [`AppError::Validation`] when the title is empty or longer than
+    ///   200 characters, or the category does not exist.
+    /// - [`AppError::Database`] when the query fails.
     pub async fn create(&self, input: TodoInput) -> Result<TodoResponse, AppError> {
         let input = validate_input(input)?;
         let todo = self.repo.create(&input.title, input.category_id).await?;
         Ok(todo.into())
     }
 
+    /// Changes only the fields that are `Some` in `input`.
+    ///
+    /// # Errors
+    ///
+    /// - [`AppError::Validation`] when the new title is empty or longer than
+    ///   200 characters, or the new category does not exist.
+    /// - [`AppError::NotFound`] when no todo has this `id`.
+    /// - [`AppError::Database`] when the query fails.
     pub async fn update(&self, id: i64, input: TodoPatch) -> Result<TodoResponse, AppError> {
         let input = validate_patch(input)?;
 
@@ -71,6 +107,12 @@ impl<R: TodoRepository> TodoService<R> {
         }
     }
 
+    /// Deletes the todo with this `id`.
+    ///
+    /// # Errors
+    ///
+    /// - [`AppError::NotFound`] when no todo has this `id`.
+    /// - [`AppError::Database`] when the query fails.
     pub async fn delete(&self, id: i64) -> Result<(), AppError> {
         if self.repo.delete(id).await? {
             Ok(())
@@ -80,6 +122,7 @@ impl<R: TodoRepository> TodoService<R> {
     }
 }
 
+/// Turns repository errors into API errors with a message for the client.
 impl From<TodoRepoError> for AppError {
     fn from(err: TodoRepoError) -> Self {
         match err {
@@ -89,6 +132,7 @@ impl From<TodoRepoError> for AppError {
     }
 }
 
+/// Trims the title, then checks the rules on [`TodoInput`].
 fn validate_input(mut input: TodoInput) -> Result<TodoInput, AppError> {
     input.title = input.title.trim().to_string();
     input.validate()?;
@@ -96,6 +140,7 @@ fn validate_input(mut input: TodoInput) -> Result<TodoInput, AppError> {
     Ok(input)
 }
 
+/// Trims the title if there is one, then checks the rules on [`TodoPatch`].
 fn validate_patch(mut input: TodoPatch) -> Result<TodoPatch, AppError> {
     input.title = input.title.map(|title| title.trim().to_string());
     input.validate()?;
@@ -103,10 +148,12 @@ fn validate_patch(mut input: TodoPatch) -> Result<TodoPatch, AppError> {
     Ok(input)
 }
 
+/// Builds the 404 error for a missing todo.
 fn todo_not_found(id: i64) -> AppError {
     AppError::NotFound(format!("todo {id} not found"))
 }
 
+/// Builds the 400 error for a category id that does not exist.
 fn unknown_category(category_id: i64) -> AppError {
     AppError::Validation(format!("category {category_id} does not exist"))
 }

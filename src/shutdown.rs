@@ -1,3 +1,14 @@
+//! Waiting for the signal to stop the server.
+
+/// Waits until the process is asked to stop.
+///
+/// That is Ctrl+C, or on Unix also `SIGTERM`, which `docker stop` sends.
+/// Pass it to axum's `with_graceful_shutdown` so requests already running
+/// can finish before the server exits.
+///
+/// # Panics
+///
+/// Panics if the app cannot listen for these signals.
 pub async fn signal() {
     let ctrl_c = async {
         tokio::signal::ctrl_c()

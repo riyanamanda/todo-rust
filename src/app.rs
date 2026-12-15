@@ -1,3 +1,5 @@
+//! Builds the HTTP router: routes, shared state and middleware.
+
 use axum::{
     Router,
     extract::{MatchedPath, Request},
@@ -22,6 +24,11 @@ use crate::{
     state::AppState,
 };
 
+/// Builds the complete router for the app.
+///
+/// Creates the repositories and services on top of `db`, mounts the domain
+/// routes under `/api` next to `/health`, and adds middleware that gives
+/// every request an `x-request-id` header and logs it.
 pub fn build(db: PgPool) -> Router {
     let category_repo = PgCategoryRepository::new(db.clone());
     let category_service = CategoryService::new(category_repo);
@@ -56,7 +63,10 @@ pub fn build(db: PgPool) -> Router {
         .with_state(state)
 }
 
-// fields shared by every log line written while handling this request
+/// Creates the tracing span that wraps one request.
+///
+/// Every log line written while handling the request carries these fields.
+/// `error` starts empty; [`AppError`] fills it in when the request fails.
 fn make_span(request: &Request) -> Span {
     let request_id = request
         .headers()
@@ -79,10 +89,12 @@ fn make_span(request: &Request) -> Span {
     )
 }
 
+/// Answers a path that matches no route with 404.
 async fn route_not_found() -> AppError {
     AppError::NotFound("route not found".to_string())
 }
 
+/// Answers a known path called with the wrong HTTP method with 405.
 async fn method_not_allowed() -> AppError {
     AppError::Rejection(
         StatusCode::METHOD_NOT_ALLOWED,

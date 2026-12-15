@@ -1,33 +1,57 @@
+//! Storage for categories: the [`CategoryRepository`] trait and its Postgres version.
+
 use sqlx::PgPool;
 
 use crate::db::{is_foreign_key_violation, is_unique_violation};
 
 use super::model::Category;
 
+/// Why a category query failed, in terms the service can act on.
 #[derive(Debug)]
 pub enum CategoryRepoError {
-    // another category already uses this name
+    /// Another category already uses this name.
     NameTaken(String),
-    // todos still use the category with this id
+    /// Todos still use the category with this id.
     InUse(i64),
-    // anything else from the database, e.g. a lost connection
+    /// Anything else from the database, e.g. a lost connection.
     Database(sqlx::Error),
 }
 
+/// Reads and writes categories.
+///
+/// The service depends on this trait instead of on Postgres, so its tests
+/// can use an in-memory fake.
 pub trait CategoryRepository {
+    /// Returns every category, ordered by id.
     async fn find_all(&self) -> Result<Vec<Category>, CategoryRepoError>;
+
+    /// Returns the category with this `id`, or `None` if there is none.
     async fn find_by_id(&self, id: i64) -> Result<Option<Category>, CategoryRepoError>;
+
+    /// Inserts a category and returns it.
+    ///
+    /// Fails with [`CategoryRepoError::NameTaken`] if the name is already used.
     async fn create(&self, name: &str) -> Result<Category, CategoryRepoError>;
+
+    /// Renames a category, or returns `None` if no category has this `id`.
+    ///
+    /// Fails with [`CategoryRepoError::NameTaken`] if the name is already used.
     async fn update(&self, id: i64, name: &str) -> Result<Option<Category>, CategoryRepoError>;
+
+    /// Deletes a category, or returns `false` if no category has this `id`.
+    ///
+    /// Fails with [`CategoryRepoError::InUse`] if todos still use it.
     async fn delete(&self, id: i64) -> Result<bool, CategoryRepoError>;
 }
 
+/// [`CategoryRepository`] backed by the `categories` table in Postgres.
 #[derive(Clone)]
 pub struct PgCategoryRepository {
     db: PgPool,
 }
 
 impl PgCategoryRepository {
+    /// Creates a repository that runs its queries on `db`.
     pub fn new(db: PgPool) -> Self {
         Self { db }
     }
@@ -117,7 +141,11 @@ impl CategoryRepository for PgCategoryRepository {
     }
 }
 
-// the name is the only unique column in categories
+/// Turns a unique violation into [`CategoryRepoError::NameTaken`].
+///
+/// The name is the only unique column in `categories`, so a unique violation
+/// always means a duplicate name. Any other error stays
+/// [`CategoryRepoError::Database`].
 fn name_taken_or_database(err: sqlx::Error, name: &str) -> CategoryRepoError {
     if is_unique_violation(&err) {
         CategoryRepoError::NameTaken(name.to_string())

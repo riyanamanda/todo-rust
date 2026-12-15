@@ -1,18 +1,28 @@
+//! Storage for todos: the [`TodoRepository`] trait and its Postgres version.
+
 use sqlx::PgPool;
 
 use crate::db::is_foreign_key_violation;
 
 use super::model::Todo;
 
+/// Why a todo query failed, in terms the service can act on.
 #[derive(Debug)]
 pub enum TodoRepoError {
-    // no category has this id
+    /// No category has this id.
     UnknownCategory(i64),
-    // anything else from the database, e.g. a lost connection
+    /// Anything else from the database, e.g. a lost connection.
     Database(sqlx::Error),
 }
 
+/// Reads and writes todos, each joined with its category's name.
+///
+/// The service depends on this trait instead of on Postgres, so its tests
+/// can use an in-memory fake.
 pub trait TodoRepository {
+    /// Returns up to `limit` todos after skipping `offset`, ordered by id.
+    ///
+    /// A filter that is `None` matches every todo.
     async fn find_all(
         &self,
         category_id: Option<i64>,
@@ -20,13 +30,27 @@ pub trait TodoRepository {
         limit: i64,
         offset: i64,
     ) -> Result<Vec<Todo>, TodoRepoError>;
+
+    /// Counts the todos that match the same filters as [`find_all`](Self::find_all).
     async fn count(
         &self,
         category_id: Option<i64>,
         completed: Option<bool>,
     ) -> Result<i64, TodoRepoError>;
+
+    /// Inserts a todo and returns it.
+    ///
+    /// Fails with [`TodoRepoError::UnknownCategory`] if the category does not exist.
     async fn create(&self, title: &str, category_id: i64) -> Result<Todo, TodoRepoError>;
+
+    /// Returns the todo with this `id`, or `None` if there is none.
     async fn find_by_id(&self, id: i64) -> Result<Option<Todo>, TodoRepoError>;
+
+    /// Changes only the fields that are `Some`, or returns `None` if no todo
+    /// has this `id`.
+    ///
+    /// Fails with [`TodoRepoError::UnknownCategory`] if the new category does
+    /// not exist.
     async fn update(
         &self,
         id: i64,
@@ -34,15 +58,19 @@ pub trait TodoRepository {
         completed: Option<bool>,
         category_id: Option<i64>,
     ) -> Result<Option<Todo>, TodoRepoError>;
+
+    /// Deletes a todo, or returns `false` if no todo has this `id`.
     async fn delete(&self, id: i64) -> Result<bool, TodoRepoError>;
 }
 
+/// [`TodoRepository`] backed by the `todos` and `categories` tables in Postgres.
 #[derive(Clone)]
 pub struct PgTodoRepository {
     db: PgPool,
 }
 
 impl PgTodoRepository {
+    /// Creates a repository that runs its queries on `db`.
     pub fn new(db: PgPool) -> Self {
         Self { db }
     }
@@ -221,7 +249,11 @@ impl TodoRepository for PgTodoRepository {
     }
 }
 
-// category_id is the only foreign key in todos
+/// Turns a foreign key violation into [`TodoRepoError::UnknownCategory`].
+///
+/// `category_id` is the only foreign key in `todos`, so a violation always
+/// means the category does not exist. Any other error stays
+/// [`TodoRepoError::Database`].
 fn unknown_category_or_database(err: sqlx::Error, category_id: i64) -> TodoRepoError {
     if is_foreign_key_violation(&err) {
         TodoRepoError::UnknownCategory(category_id)
