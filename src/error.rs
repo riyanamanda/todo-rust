@@ -5,6 +5,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use tracing::Span;
 
 #[derive(Debug)]
 pub enum AppError {
@@ -35,7 +36,7 @@ impl IntoResponse for AppError {
             }
             AppError::Rejection(status, msg) => (status, msg),
         };
-
+        Span::current().record("error", message.as_str());
         (status, Json(ErrorResponse { error: message })).into_response()
     }
 }

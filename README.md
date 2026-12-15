@@ -10,6 +10,7 @@ and PostgreSQL.
 - SQL checked against the database at compile time, with an offline cache for builds without one
 - Migrations embedded in the binary and applied on startup
 - Graceful shutdown on Ctrl+C and SIGTERM
+- Structured logs (JSON in Docker) with a request ID on every line
 - A small Docker image (distroless, non-root)
 
 ## Try it
@@ -174,18 +175,28 @@ Run `make` to print this list.
 
 Settings come from environment variables, read from `.env` when that file exists.
 
-| Variable       | Required  | Default             | Description                                                                |
-| -------------- | --------- | ------------------- | -------------------------------------------------------------------------- |
-| `APP_HOST`     | yes       | `0.0.0.0` in Docker | Address to listen on                                                       |
-| `APP_PORT`     | yes       | `8080` in Docker    | Port to listen on                                                          |
-| `APP_LOG`      | no        | `info`              | Log filter, e.g. `debug` or `todo_app=debug,tower_http=info`               |
-| `DB_HOST`      | yes       |                     | PostgreSQL host                                                            |
-| `DB_PORT`      | yes       |                     | PostgreSQL port                                                            |
-| `DB_USERNAME`  | yes       |                     | PostgreSQL user                                                            |
-| `DB_PASSWORD`  | yes       |                     | PostgreSQL password                                                        |
-| `DB_NAME`      | yes       |                     | Database name                                                              |
-| `DB_MAX_CONNS` | no        | `10`                | Size of the connection pool                                                |
-| `DATABASE_URL` | for tools |                     | Used by sqlx-cli, the query macros and the tests, never by the running app |
+| Variable         | Required  | Default                  | Description                                                                    |
+| ---------------- | --------- | ------------------------ | ------------------------------------------------------------------------------ |
+| `APP_HOST`       | yes       | `0.0.0.0` in Docker      | Address to listen on                                                           |
+| `APP_PORT`       | yes       | `8080` in Docker         | Port to listen on                                                              |
+| `APP_LOG`        | no        | `info`                   | Log filter, e.g. `debug` or `todo_app=debug,tower_http=info`                   |
+| `APP_LOG_FORMAT` | no        | `text`, `json` in Docker | `text` for a terminal, `json` for log collectors; any other value means `text` |
+| `DB_HOST`        | yes       |                          | PostgreSQL host                                                                |
+| `DB_PORT`        | yes       |                          | PostgreSQL port                                                                |
+| `DB_USERNAME`    | yes       |                          | PostgreSQL user                                                                |
+| `DB_PASSWORD`    | yes       |                          | PostgreSQL password                                                            |
+| `DB_NAME`        | yes       |                          | Database name                                                                  |
+| `DB_MAX_CONNS`   | no        | `10`                     | Size of the connection pool                                                    |
+| `DATABASE_URL`   | for tools |                          | Used by sqlx-cli, the query macros and the tests, never by the running app     |
+
+### Logs
+
+Each request writes one log line when it finishes, with its method, route, uri,
+request ID, status and latency, plus the error message when it failed. The
+request ID comes from the `x-request-id` header, is generated when missing, and
+is sent back in the response, so a client can quote it in a bug report. Every
+log written while handling that request, such as a database error, carries the
+same ID.
 
 ### Working rules
 
@@ -214,7 +225,7 @@ error codes.
 src/
 ├── main.rs          startup: config, logging, database, migrations, server
 ├── lib.rs           module list, shared by main.rs and the API tests
-├── app.rs           router, request logging, 404 and 405 fallbacks
+├── app.rs           router, request ID and logging, 404 and 405 fallbacks
 ├── config.rs        environment variables
 ├── db.rs            connection pool, migrations, constraint error helpers
 ├── error.rs         AppError and its JSON error response

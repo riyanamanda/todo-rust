@@ -16,7 +16,8 @@ FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=builder /app/todo-app /usr/local/bin/todo-app
 
 ENV APP_HOST=0.0.0.0 \
-    APP_PORT=8080
+    APP_PORT=8080 \
+    APP_LOG_FORMAT=json
 EXPOSE 8080
 
 ENTRYPOINT ["/usr/local/bin/todo-app"]

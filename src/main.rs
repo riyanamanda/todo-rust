@@ -18,7 +18,7 @@ async fn main() -> Result<()> {
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
         .with_context(|| format!("failed to open port {addr}"))?;
-    tracing::info!("server running at http://{addr}");
+    tracing::info!(%addr, version = env!("CARGO_PKG_VERSION"), "server running");
 
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown::signal())
