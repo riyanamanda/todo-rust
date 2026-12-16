@@ -22,7 +22,8 @@ pub async fn connect(config: &Config) -> Result<PgPool> {
         .port(config.db_port)
         .username(&config.db_username)
         .password(&config.db_password)
-        .database(&config.db_name);
+        .database(&config.db_name)
+        .options([("statement_timeout", "30s")]);
 
     PgPoolOptions::new()
         .max_connections(config.db_max_connections)
