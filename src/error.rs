@@ -40,6 +40,8 @@ pub enum AppError {
     /// Any status with a message, e.g. when axum rejects a body that is not
     /// valid JSON.
     Rejection(StatusCode, String),
+    /// 503: the request took longer than the server allows.
+    Timeout,
 }
 
 impl AppError {
@@ -120,6 +122,12 @@ impl IntoResponse for AppError {
                 )
             }
             AppError::Rejection(status, msg) => (status, rejection_code(status), msg, None),
+            AppError::Timeout => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "TIMEOUT",
+                "request took too long".to_string(),
+                None,
+            ),
         };
         Span::current().record("error", message.as_str());
         let body = ErrorResponse {

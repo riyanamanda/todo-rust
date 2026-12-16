@@ -10,6 +10,7 @@ and PostgreSQL.
 - SQL checked against the database at compile time, with an offline cache for builds without one
 - Migrations embedded in the binary and applied on startup
 - Graceful shutdown on Ctrl+C and SIGTERM
+- A 30-second limit on every request and every database query
 - Structured logs (JSON in Docker) with a request ID on every line
 - A small Docker image (distroless, non-root)
 
@@ -169,6 +170,7 @@ broke. `params` holds the rule's settings, never the value that was sent.
 | `415`  | `UNSUPPORTED_MEDIA_TYPE` | The body is not sent as `Content-Type: application/json`                      |
 | `422`  | `INVALID_BODY`           | The JSON is valid but does not fit: a wrong type, an unknown field on update  |
 | `500`  | `INTERNAL_ERROR`         | Unexpected database error (details go to the server log, not the response)    |
+| `503`  | `TIMEOUT`                | The request took longer than 30 seconds                                       |
 
 ## Local development
 

@@ -1,9 +1,13 @@
 //! Builds the HTTP router: routes, shared state and middleware.
 
+use std::time::Duration;
+
 use axum::{
     Router,
     extract::{MatchedPath, Request},
     http::StatusCode,
+    middleware::{self, Next},
+    response::Response,
     routing::get,
 };
 use sqlx::PgPool;
@@ -58,9 +62,22 @@ pub fn build(db: PgPool) -> Router {
                         .make_span_with(make_span)
                         .on_response(DefaultOnResponse::new().level(Level::INFO)),
                 )
-                .layer(PropagateRequestIdLayer::x_request_id()),
+                .layer(PropagateRequestIdLayer::x_request_id())
+                .layer(middleware::from_fn(request_timeout)),
         )
         .with_state(state)
+}
+
+/// Longest time one request may take before it is answered with 503.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Stops a request that takes longer than [`REQUEST_TIMEOUT`].
+///
+/// The handler is dropped, so it stops at the `.await` it is waiting on.
+async fn request_timeout(request: Request, next: Next) -> Result<Response, AppError> {
+    tokio::time::timeout(REQUEST_TIMEOUT, next.run(request))
+        .await
+        .map_err(|_| AppError::Timeout)
 }
 
 /// Creates the tracing span that wraps one request.
