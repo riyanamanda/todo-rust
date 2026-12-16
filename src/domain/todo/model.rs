@@ -39,13 +39,18 @@ pub struct TodoCategory {
 }
 
 /// Request body for creating a todo.
+///
+/// Both fields are `Option` so that a missing or misspelled field still
+/// reaches validation and is reported as `required`, instead of failing
+/// while the JSON is read.
 #[derive(Debug, Deserialize, Validate)]
 pub struct TodoInput {
-    /// 1–200 characters after spaces around it are trimmed.
-    #[validate(length(min = 1, max = 200, message = "must be 1-200 characters"))]
-    pub title: String,
-    /// Must be the id of an existing category.
-    pub category_id: i64,
+    /// Required; 1–200 characters after spaces around it are trimmed.
+    #[validate(required, length(min = 1, max = 200))]
+    pub title: Option<String>,
+    /// Required; must be the id of an existing category.
+    #[validate(required)]
+    pub category_id: Option<i64>,
 }
 
 /// Query parameters for listing todos, e.g. `?category_id=2&completed=false`.
@@ -67,7 +72,7 @@ pub struct TodoFilter {
 #[serde(deny_unknown_fields)]
 pub struct TodoPatch {
     /// New title, 1–200 characters after spaces around it are trimmed.
-    #[validate(length(min = 1, max = 200, message = "must be 1-200 characters"))]
+    #[validate(length(min = 1, max = 200))]
     pub title: Option<String>,
     /// Marks the todo as finished or not.
     pub completed: Option<bool>,

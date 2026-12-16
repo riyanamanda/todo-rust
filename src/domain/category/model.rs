@@ -16,9 +16,13 @@ pub struct Category {
 }
 
 /// Request body for creating or renaming a category.
+///
+/// `name` is an `Option` so that a missing or misspelled field still
+/// reaches validation and is reported as `required`, instead of failing
+/// while the JSON is read.
 #[derive(Debug, Deserialize, Validate)]
 pub struct CategoryInput {
-    /// 1–50 characters after spaces around it are trimmed.
-    #[validate(length(min = 1, max = 50, message = "must be 1-50 characters"))]
-    pub name: String,
+    /// Required; 1–50 characters after spaces around it are trimmed.
+    #[validate(required, length(min = 1, max = 50))]
+    pub name: Option<String>,
 }

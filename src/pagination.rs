@@ -10,11 +10,11 @@ use validator::Validate;
 pub struct Pagination {
     /// Page number, starting at 1.
     #[serde(default = "default_page")]
-    #[validate(range(min = 1, message = "must be at least 1"))]
+    #[validate(range(min = 1))]
     pub page: i64,
     /// Items per page, from 1 to 100.
     #[serde(default = "default_per_page")]
-    #[validate(range(min = 1, max = 100, message = "must be between 1 and 100"))]
+    #[validate(range(min = 1, max = 100))]
     pub per_page: i64,
 }
 

@@ -49,7 +49,8 @@ impl<R: CategoryRepository> CategoryService<R> {
     ///
     /// # Errors
     ///
-    /// - [`AppError::Validation`] when the name is empty or longer than 50 characters.
+    /// - [`AppError::Validation`] when the name is missing, empty or longer
+    ///   than 50 characters.
     /// - [`AppError::Conflict`] when another category already has this name.
     /// - [`AppError::Database`] when the query fails.
     pub async fn create(&self, input: CategoryInput) -> Result<Category, AppError> {
@@ -63,7 +64,8 @@ impl<R: CategoryRepository> CategoryService<R> {
     ///
     /// # Errors
     ///
-    /// - [`AppError::Validation`] when the name is empty or longer than 50 characters.
+    /// - [`AppError::Validation`] when the name is missing, empty or longer
+    ///   than 50 characters.
     /// - [`AppError::NotFound`] when no category has this `id`.
     /// - [`AppError::Conflict`] when another category already has this name.
     /// - [`AppError::Database`] when the query fails.
@@ -103,12 +105,20 @@ impl From<CategoryRepoError> for AppError {
     }
 }
 
+/// A [`CategoryInput`] that passed validation: the name is there and
+/// trimmed.
+struct ValidCategoryInput {
+    name: String,
+}
+
 /// Trims the name, then checks the rules on [`CategoryInput`].
-fn validate_input(mut input: CategoryInput) -> Result<CategoryInput, AppError> {
-    input.name = input.name.trim().to_string();
+fn validate_input(mut input: CategoryInput) -> Result<ValidCategoryInput, AppError> {
+    input.name = input.name.map(|name| name.trim().to_string());
     input.validate()?;
 
-    Ok(input)
+    Ok(ValidCategoryInput {
+        name: input.name.expect("`required` rejects a missing name"),
+    })
 }
 
 /// Builds the 404 error for a missing category.

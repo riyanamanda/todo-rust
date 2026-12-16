@@ -76,6 +76,9 @@ curl -X POST localhost:8080/api/v1/categories \
 | New todo    | `title`: 1–200 characters after trimming; `category_id`: an existing category |
 | Todo update | Any of `title`, `completed`, `category_id`; any other field is rejected       |
 
+A missing or misspelled field in a category or new todo is reported as `required`
+(see the validation error under [Responses](#responses)).
+
 ### Query parameters for `GET /api/v1/todos`
 
 | Parameter     | Values            | Default        |
@@ -119,18 +122,53 @@ The category list returns `{"data": [...]}` without `meta`, as it is not paginat
 Every error has the same shape:
 
 ```json
-{ "error": "todo 99 not found" }
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "todo 99 not found"
+  }
+}
 ```
 
-| Status | When                                                                                              |
-| ------ | ------------------------------------------------------------------------------------------------- |
-| `400`  | Validation failed, unknown `category_id` on a todo, malformed JSON, invalid id or query parameter |
-| `404`  | The resource or route does not exist                                                              |
-| `405`  | The route exists but not with this method                                                         |
-| `409`  | Duplicate category name, or deleting a category that todos still use                              |
-| `415`  | The body is not sent as `Content-Type: application/json`                                          |
-| `422`  | The JSON is valid but does not fit: a missing field, a wrong type, an unknown field on update     |
-| `500`  | Unexpected database error (details go to the server log, not the response)                        |
+- `code` is the contract: it never changes for the same kind of error. Branch on it,
+  and translate it for your users.
+- `message` is for developers and always in English. It may change at any time, so do
+  not show it to users or parse it.
+
+A validation error adds `details`: for each field that broke a rule, the first rule it
+broke. `params` holds the rule's settings, never the value that was sent.
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "validation failed",
+    "details": {
+      "category_id": { "code": "required", "params": {} },
+      "title": { "code": "length", "params": { "max": 200, "min": 1 } }
+    }
+  }
+}
+```
+
+| Rule `code` | `params`     | Used by                                                 |
+| ----------- | ------------ | ------------------------------------------------------- |
+| `required`  | none         | A missing or misspelled field                           |
+| `length`    | `min`, `max` | `name`, `title` (counted in characters, after trimming) |
+| `range`     | `min`, `max` | `page`, `per_page`                                      |
+| `not_found` | none         | A todo's `category_id` that does not exist              |
+
+| Status | `code`                   | When                                                                          |
+| ------ | ------------------------ | ----------------------------------------------------------------------------- |
+| `400`  | `VALIDATION_ERROR`       | A field is missing or breaks a rule, or a todo's `category_id` does not exist |
+| `400`  | `BAD_REQUEST`            | Malformed JSON, or an invalid id or query parameter                           |
+| `404`  | `NOT_FOUND`              | The resource or route does not exist                                          |
+| `405`  | `METHOD_NOT_ALLOWED`     | The route exists but not with this method                                     |
+| `409`  | `CONFLICT`               | Duplicate category name, or deleting a category that todos still use          |
+| `413`  | `PAYLOAD_TOO_LARGE`      | The body is larger than 2 MB                                                  |
+| `415`  | `UNSUPPORTED_MEDIA_TYPE` | The body is not sent as `Content-Type: application/json`                      |
+| `422`  | `INVALID_BODY`           | The JSON is valid but does not fit: a wrong type, an unknown field on update  |
+| `500`  | `INTERNAL_ERROR`         | Unexpected database error (details go to the server log, not the response)    |
 
 ## Local development
 

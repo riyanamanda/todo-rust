@@ -97,3 +97,17 @@ fn remove_timestamps(value: &mut Value) {
 pub fn timestamp(value: &Value, field: &str) -> DateTime<Utc> {
     value[field].as_str().unwrap().parse().unwrap()
 }
+
+// check that an error body has this code and message
+#[track_caller]
+pub fn assert_error(body: &Value, code: &str, message: &str) {
+    assert_eq!(body["error"]["code"], code);
+    assert_eq!(body["error"]["message"], message);
+}
+
+// check that a validation error lists exactly these field errors
+#[track_caller]
+pub fn assert_validation_error(body: &Value, details: Value) {
+    assert_error(body, "VALIDATION_ERROR", "validation failed");
+    assert_eq!(body["error"]["details"], details);
+}

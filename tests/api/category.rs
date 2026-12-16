@@ -2,7 +2,9 @@ use axum::http::StatusCode;
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::helpers::{TestApp, create_category, timestamp, without_timestamps};
+use crate::helpers::{
+    TestApp, assert_error, assert_validation_error, create_category, timestamp, without_timestamps,
+};
 
 #[sqlx::test]
 async fn create_returns_201_and_the_new_category(db: PgPool) {
@@ -27,7 +29,7 @@ async fn create_rejects_a_duplicate_name_with_409(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::CONFLICT);
-    assert_eq!(body["error"], "category `Education` already exists");
+    assert_error(&body, "CONFLICT", "category `Education` already exists");
 }
 
 #[sqlx::test]
@@ -37,7 +39,7 @@ async fn get_unknown_id_return_404(db: PgPool) {
     let (status, body) = app.get("/api/v1/categories/999999").await;
 
     assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body["error"], "category 999999 not found");
+    assert_error(&body, "NOT_FOUND", "category 999999 not found");
 }
 
 #[sqlx::test]
@@ -65,7 +67,22 @@ async fn create_rejects_a_blank_name_with_400(db: PgPool) {
     let (status, body) = app.post("/api/v1/categories", json!({"name": " "})).await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "name: must be 1-50 characters");
+    assert_validation_error(
+        &body,
+        json!({"name": {"code": "length", "params": {"min": 1, "max": 50}}}),
+    );
+}
+
+#[sqlx::test]
+async fn create_reports_a_misspelled_name_as_required(db: PgPool) {
+    let app = TestApp::new(db);
+
+    let (status, body) = app
+        .post("/api/v1/categories", json!({"nama": "Education"}))
+        .await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_validation_error(&body, json!({"name": {"code": "required", "params": {}}}));
 }
 
 #[sqlx::test]
@@ -113,10 +130,11 @@ async fn delete_rejects_a_category_still_used_by_todos_with_409(db: PgPool) {
     let (status, body) = app.delete(&format!("/api/v1/categories/{id}")).await;
 
     assert_eq!(status, StatusCode::CONFLICT);
-    assert_eq!(
-        body["error"],
-        format!("category {id} is still used by todos")
-    )
+    assert_error(
+        &body,
+        "CONFLICT",
+        &format!("category {id} is still used by todos"),
+    );
 }
 
 #[sqlx::test]

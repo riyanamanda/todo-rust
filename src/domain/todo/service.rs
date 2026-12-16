@@ -71,8 +71,8 @@ impl<R: TodoRepository> TodoService<R> {
     ///
     /// # Errors
     ///
-    /// - [`AppError::Validation`] when the title is empty or longer than
-    ///   200 characters, or the category does not exist.
+    /// - [`AppError::Validation`] when a field is missing, the title is empty
+    ///   or longer than 200 characters, or the category does not exist.
     /// - [`AppError::Database`] when the query fails.
     pub async fn create(&self, input: TodoInput) -> Result<TodoResponse, AppError> {
         let input = validate_input(input)?;
@@ -132,12 +132,24 @@ impl From<TodoRepoError> for AppError {
     }
 }
 
+/// A [`TodoInput`] that passed validation: every field is there and the
+/// title is trimmed.
+struct ValidTodoInput {
+    title: String,
+    category_id: i64,
+}
+
 /// Trims the title, then checks the rules on [`TodoInput`].
-fn validate_input(mut input: TodoInput) -> Result<TodoInput, AppError> {
-    input.title = input.title.trim().to_string();
+fn validate_input(mut input: TodoInput) -> Result<ValidTodoInput, AppError> {
+    input.title = input.title.map(|title| title.trim().to_string());
     input.validate()?;
 
-    Ok(input)
+    Ok(ValidTodoInput {
+        title: input.title.expect("`required` rejects a missing title"),
+        category_id: input
+            .category_id
+            .expect("`required` rejects a missing category_id"),
+    })
 }
 
 /// Trims the title if there is one, then checks the rules on [`TodoPatch`].
@@ -155,7 +167,11 @@ fn todo_not_found(id: i64) -> AppError {
 
 /// Builds the 400 error for a category id that does not exist.
 fn unknown_category(category_id: i64) -> AppError {
-    AppError::Validation(format!("category {category_id} does not exist"))
+    AppError::invalid_field(
+        "category_id",
+        "not_found",
+        format!("category {category_id} does not exist"),
+    )
 }
 
 #[cfg(test)]

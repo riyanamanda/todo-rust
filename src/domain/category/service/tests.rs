@@ -4,7 +4,7 @@ use super::*;
 
 fn input(name: &str) -> CategoryInput {
     CategoryInput {
-        name: name.to_string(),
+        name: Some(name.to_string()),
     }
 }
 
@@ -19,14 +19,24 @@ fn trims_spaces_around_the_name() {
 fn rejects_a_blank_name() {
     let result = validate_input(input("   "));
 
-    assert!(matches!(result, Err(AppError::Validation(_))));
+    assert!(matches!(result, Err(AppError::Validation { .. })));
+}
+
+#[test]
+fn reports_a_missing_name_as_required() {
+    let result = validate_input(CategoryInput { name: None });
+
+    let Err(AppError::Validation { details, .. }) = result else {
+        panic!("expected a validation error");
+    };
+    assert_eq!(details["name"].code, "required");
 }
 
 #[test]
 fn rejects_a_name_longer_than_50_characters() {
     let result = validate_input(input(&"a".repeat(51)));
 
-    assert!(matches!(result, Err(AppError::Validation(_))));
+    assert!(matches!(result, Err(AppError::Validation { .. })));
 }
 
 #[test]

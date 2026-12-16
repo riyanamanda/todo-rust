@@ -5,8 +5,8 @@ use crate::domain::todo::model::Todo;
 
 fn input(title: &str) -> TodoInput {
     TodoInput {
-        title: title.to_string(),
-        category_id: 1,
+        title: Some(title.to_string()),
+        category_id: Some(1),
     }
 }
 
@@ -21,7 +21,21 @@ fn accepts_a_title_of_exactly_200_characters() {
 fn rejects_a_title_longer_than_200_characters() {
     let result = validate_input(input(&"a".repeat(201)));
 
-    assert!(matches!(result, Err(AppError::Validation(_))));
+    assert!(matches!(result, Err(AppError::Validation { .. })));
+}
+
+#[test]
+fn reports_every_missing_field_as_required() {
+    let result = validate_input(TodoInput {
+        title: None,
+        category_id: None,
+    });
+
+    let Err(AppError::Validation { details, .. }) = result else {
+        panic!("expected a validation error");
+    };
+    assert_eq!(details["title"].code, "required");
+    assert_eq!(details["category_id"].code, "required");
 }
 
 // a todo repository that keeps its data in memory instead of postgres
@@ -143,7 +157,7 @@ async fn create_rejects_an_unknown_category() {
 
     let result = service.create(input("Learn Rust")).await;
 
-    assert!(matches!(result, Err(AppError::Validation(_))));
+    assert!(matches!(result, Err(AppError::Validation { .. })));
 }
 
 #[tokio::test]
@@ -156,7 +170,7 @@ async fn update_rejects_an_unknown_category() {
 
     let result = service.update(1, patch_category(2)).await;
 
-    assert!(matches!(result, Err(AppError::Validation(_))));
+    assert!(matches!(result, Err(AppError::Validation { .. })));
 }
 
 #[tokio::test]

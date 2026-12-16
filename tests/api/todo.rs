@@ -2,7 +2,9 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::helpers::{TestApp, create_category, timestamp, without_timestamps};
+use crate::helpers::{
+    TestApp, assert_error, assert_validation_error, create_category, timestamp, without_timestamps,
+};
 
 // create a todo through the API and return its id
 async fn create_todo(app: &TestApp, title: &str, category_id: i64) -> i64 {
@@ -52,7 +54,11 @@ async fn create_rejects_an_unknown_category_with_400(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "category 999999 does not exist");
+    assert_error(&body, "VALIDATION_ERROR", "category 999999 does not exist");
+    assert_eq!(
+        body["error"]["details"],
+        json!({"category_id": {"code": "not_found", "params": {}}})
+    );
 }
 
 #[sqlx::test]
@@ -68,18 +74,43 @@ async fn create_rejects_a_blank_title_with_400(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "title: must be 1-200 characters");
+    assert_validation_error(
+        &body,
+        json!({"title": {"code": "length", "params": {"min": 1, "max": 200}}}),
+    );
 }
 
 #[sqlx::test]
-async fn create_rejects_a_missing_category_id_with_422(db: PgPool) {
+async fn create_reports_a_missing_category_id_as_required(db: PgPool) {
     let app = TestApp::new(db);
 
-    let (status, _) = app
+    let (status, body) = app
         .post("/api/v1/todos", json!({"title": "Learn Rust"}))
         .await;
 
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_validation_error(
+        &body,
+        json!({"category_id": {"code": "required", "params": {}}}),
+    );
+}
+
+#[sqlx::test]
+async fn create_reports_every_broken_field_at_once(db: PgPool) {
+    let app = TestApp::new(db);
+
+    let (status, body) = app
+        .post("/api/v1/todos", json!({"titel": "Learn Rust"}))
+        .await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_validation_error(
+        &body,
+        json!({
+            "category_id": {"code": "required", "params": {}},
+            "title": {"code": "required", "params": {}}
+        }),
+    );
 }
 
 #[sqlx::test]
@@ -137,7 +168,7 @@ async fn get_unknown_id_returns_404(db: PgPool) {
     let (status, body) = app.get("/api/v1/todos/999999").await;
 
     assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body["error"], "todo 999999 not found");
+    assert_error(&body, "NOT_FOUND", "todo 999999 not found");
 }
 
 #[sqlx::test]
@@ -206,7 +237,11 @@ async fn update_rejects_an_unknown_category_with_400(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "category 999999 does not exist");
+    assert_error(&body, "VALIDATION_ERROR", "category 999999 does not exist");
+    assert_eq!(
+        body["error"]["details"],
+        json!({"category_id": {"code": "not_found", "params": {}}})
+    );
 }
 
 #[sqlx::test]
@@ -220,7 +255,10 @@ async fn update_rejects_a_blank_title_with_400(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "title: must be 1-200 characters");
+    assert_validation_error(
+        &body,
+        json!({"title": {"code": "length", "params": {"min": 1, "max": 200}}}),
+    );
 }
 
 #[sqlx::test]
@@ -229,11 +267,12 @@ async fn update_rejects_an_unknown_field_with_422(db: PgPool) {
     let category_id = create_category(&app, "Education").await;
     let id = create_todo(&app, "Learn Rust", category_id).await;
 
-    let (status, _) = app
+    let (status, body) = app
         .patch(&format!("/api/v1/todos/{id}"), json!({"titel": "typo"}))
         .await;
 
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["error"]["code"], "INVALID_BODY");
 }
 
 #[sqlx::test]
@@ -245,7 +284,7 @@ async fn update_unknown_id_returns_404(db: PgPool) {
         .await;
 
     assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body["error"], "todo 999999 not found");
+    assert_error(&body, "NOT_FOUND", "todo 999999 not found");
 }
 
 #[sqlx::test]
@@ -269,7 +308,7 @@ async fn delete_unknown_id_returns_404(db: PgPool) {
     let (status, body) = app.delete("/api/v1/todos/999999").await;
 
     assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body["error"], "todo 999999 not found");
+    assert_error(&body, "NOT_FOUND", "todo 999999 not found");
 }
 
 #[sqlx::test]
@@ -445,11 +484,17 @@ async fn list_rejects_invalid_pagination_with_400(db: PgPool) {
 
     let (status, body) = app.get("/api/v1/todos?page=0").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "page: must be at least 1");
+    assert_validation_error(
+        &body,
+        json!({"page": {"code": "range", "params": {"min": 1}}}),
+    );
 
     let (status, body) = app.get("/api/v1/todos?per_page=101").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "per_page: must be between 1 and 100");
+    assert_validation_error(
+        &body,
+        json!({"per_page": {"code": "range", "params": {"min": 1, "max": 100}}}),
+    );
 }
 
 #[sqlx::test]
